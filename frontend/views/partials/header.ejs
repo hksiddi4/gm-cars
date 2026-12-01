@@ -9,10 +9,10 @@
 
 <header id="main-header" style="background-color: transparent;" data-nosnippet>
     <a href="#main-content" class="visually-hidden-focusable p-2 bg-primary text-white position-absolute top-0 end-0 z-3">Skip to main content</a>
-    <div class="header-background" style="background-image: url('<%= currentHeaderImage %>');"></div>
+    <div class="header-background"<% if (typeof currentHeaderImage !== 'undefined' && currentHeaderImage) { %> style="background-image: url('<%= currentHeaderImage %>');"<% } %>></div>
     <div class="container-fluid" style="height: 100%; text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.7);">
         <div class="d-flex align-items-center" style="height: 100%;">
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#sidebar" aria-controls="sidebar" aria-expanded="false" aria-label="Toggle navigation" style="border: none; background: transparent; color: white; font-weight: bold;">
+            <button class="navbar-toggler collapsed" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Toggle navigation" style="border: none; background: transparent; color: white; font-weight: bold;">
                 <span class="hamburger-icon">
                     <span class="bar top-bar"></span>
                     <span class="bar middle-bar"></span>
@@ -43,7 +43,7 @@
                 
                 <!-- Stylized Collapsible Statistics Menu with Golden Animation -->
                 <li class="nav-item mb-2">
-                    <a href="#sidebarStatsMenu" data-bs-toggle="collapse" role="button" aria-expanded="<%= pagePath === '/stats' ? 'true' : 'false' %>" aria-controls="sidebarStatsMenu" class="nav-link glow-new-btn <%= pagePath === '/stats' ? 'active' : '' %>" style="border-radius: 8px;">
+                    <a href="#sidebarStatsMenu" role="button" aria-expanded="<%= pagePath === '/stats' ? 'true' : 'false' %>" aria-controls="sidebarStatsMenu" class="nav-link glow-new-btn <%= pagePath === '/stats' ? 'active' : 'collapsed' %>" style="border-radius: 8px;">
                         <i class="fs-4 bi bi-list-ol me-2"></i>
                         <span>Statistics</span>
                         <i class="bi bi-chevron-down ms-2 collapse-chevron" style="font-size: 0.85rem;"></i>
@@ -99,52 +99,55 @@
         const header = document.getElementById('main-header');
         const sidebar = document.getElementById('sidebar');
         const mainContent = document.getElementById('main-content');
+        const toggler = document.querySelector('.navbar-toggler');
+        const statsToggle = document.querySelector('[aria-controls="sidebarStatsMenu"]');
+        const statsMenu = document.getElementById('sidebarStatsMenu');
         const scrollThreshold = 70;
-        let lastScrollTop = 0;
 
-        // Apply background blur when sidebar opens
-        if (sidebar && mainContent) {
-            sidebar.addEventListener('show.bs.collapse', function (e) {
-                // Ensure we only trigger on the main sidebar, not the nested statistics dropdown
-                if (e.target === sidebar) {
-                    mainContent.style.transition = 'filter 0.3s ease';
-                    mainContent.style.filter = 'blur(4px)';
-                }
+        // Native collapse handling for sidebar and statistics submenu
+        function setSidebarOpen(isOpen) {
+            if (!sidebar) return;
+            sidebar.classList.toggle('show', isOpen);
+            if (toggler) {
+                toggler.setAttribute('aria-expanded', String(isOpen));
+                toggler.classList.toggle('collapsed', !isOpen);
+            }
+            if (mainContent) {
+                mainContent.style.transition = 'filter 0.3s ease';
+                mainContent.style.filter = isOpen ? 'blur(4px)' : 'none';
+            }
+        }
+
+        if (toggler && sidebar) {
+            toggler.addEventListener('click', function() {
+                setSidebarOpen(!sidebar.classList.contains('show'));
             });
-            sidebar.addEventListener('hide.bs.collapse', function (e) {
-                if (e.target === sidebar) {
-                    mainContent.style.filter = 'none';
-                }
+        }
+
+        if (statsToggle && statsMenu) {
+            statsToggle.addEventListener('click', function(e) {
+                e.preventDefault();
+                const isOpen = !statsMenu.classList.contains('show');
+                statsMenu.classList.toggle('show', isOpen);
+                statsToggle.setAttribute('aria-expanded', String(isOpen));
+                statsToggle.classList.toggle('collapsed', !isOpen);
             });
         }
 
         function handleHeaderScroll() {
             const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
-            
-            if (scrollTop > scrollThreshold) {
-                header.classList.add('header-minimized');
-                if (sidebar) {
-                    sidebar.classList.add('header-minimized');
-                }
-            } else {
-                header.classList.remove('header-minimized');
-                if (sidebar) {
-                    sidebar.classList.remove('header-minimized');
-                }
-            }
-            lastScrollTop = scrollTop <= 0 ? 0 : scrollTop;
+            const minimized = scrollTop > scrollThreshold;
+            header.classList.toggle('header-minimized', minimized);
+            if (sidebar) sidebar.classList.toggle('header-minimized', minimized);
         }
 
         window.addEventListener('scroll', handleHeaderScroll, { passive: true });
 
         document.addEventListener('click', function(event) {
-            const isClickInsideSidebar = sidebar.contains(event.target);
-            const toggler = document.querySelector('.navbar-toggler');
-            const isClickOnToggler = toggler && toggler.contains(event.target);
-            const isSidebarOpen = sidebar.classList.contains('show');
-            
-            if (isSidebarOpen && !isClickInsideSidebar && !isClickOnToggler) {
-                if (toggler) toggler.click();
+            if (sidebar && sidebar.classList.contains('show') &&
+                !sidebar.contains(event.target) &&
+                !(toggler && toggler.contains(event.target))) {
+                setSidebarOpen(false);
             }
         });
         

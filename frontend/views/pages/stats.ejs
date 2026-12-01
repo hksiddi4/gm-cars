@@ -3,13 +3,6 @@
 <head>
     <%- include('../partials/head'); %>
     <title>Production Statistics</title>
-    <!-- Load Chart.js and Datalabels -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js" nonce="<%= nonce %>"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2" nonce="<%= nonce %>"></script>
-    <script nonce="<%= nonce %>">
-        // Register the DataLabels plugin globally
-        Chart.register(ChartDataLabels);
-    </script>
     <%- include('../partials/analytics'); %>
     <style>
         /* Top Navigation Buttons */
@@ -1328,6 +1321,13 @@
             'GXL': '#1a153a', 'GGA': '#3e3248', 'G8T': '#4c4f54', 'G42': '#b3a492',
             'GMU': '#8f8983', 'GMF': '#bd4836', 'G9N': '#9a9082', 'G8X': '#40354c',
         };
+    </script>
+
+    <!-- Load Chart.js and Datalabels after main content so they never block initial render -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.2/dist/chart.umd.min.js" integrity="sha384-wFIO1nJgUOP2XDesMi2Xqyej8+jLnzOfBrJbdvz7Pp+UI88xOiL08fKFupi2KqR0" crossorigin="anonymous" nonce="<%= nonce %>"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js" integrity="sha384-y49Zu59jZHJL/PLKgZPv3k2WI9c0Yp3pWB76V8OBVCb0QBKS8l4Ff3YslzHVX76Y" crossorigin="anonymous" nonce="<%= nonce %>"></script>
+    <script nonce="<%= nonce %>">
+        Chart.register(ChartDataLabels);
     </script>
 
     <!-- Dashboard Scripts -->
@@ -2740,7 +2740,7 @@
 
     <!-- Rarity / Trend Scripts -->
     <% if (!isDashboard && activeCategory !== 'dealers' && typeof stats_data !== 'undefined' && stats_data.length > 0) { %>
-        <script src="/js/scroll-sync.js?v=1.1" nonce="<%= nonce %>"></script>
+        <script defer src="/js/scroll-sync.js?v=1.1" nonce="<%= nonce %>"></script>
         <script nonce="<%= nonce %>">
             const stats_data = <%- JSON.stringify(stats_data) %>;
             const currentCategory = '<%= activeCategory %>';

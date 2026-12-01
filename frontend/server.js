@@ -24,7 +24,6 @@ app.use(helmet({
                 "'self'",
                 (req, res) => `'nonce-${res.locals.nonce}'`,
                 "https://cdn.jsdelivr.net",
-                "https://www.googletagmanager.com",
                 "https://challenges.cloudflare.com" // <-- ADD THIS FOR TURNSTILE
             ],
             styleSrc: [
@@ -36,19 +35,13 @@ app.use(helmet({
                 "'self'",
                 "data:",
                 "https://www.gmbuildcounts.com",
-                "https://www.google-analytics.com",
-                "https://www.googletagmanager.com",
                 "https://www.cadillac.com",  
                 "https://www.chevrolet.com", 
                 "https://www.gmc.com"        
             ],
             connectSrc: [
                 "'self'",
-                "https://www.google-analytics.com",
-                "https://analytics.google.com",
-                "https://stats.g.doubleclick.net",
                 "https://cdn.jsdelivr.net",
-                "https://www.google.com",
                 "https://challenges.cloudflare.com"
             ],
             fontSrc: ["'self'", "https://cdn.jsdelivr.net"],
@@ -480,15 +473,22 @@ app.set('trust proxy', 1);
 
 // Serve static media/CSS/PDFs before body parsers and honeypot checks for fast delivery
 app.use(express.static('public', {
-    maxAge: '30d',
+    maxAge: '1d',
     etag: true,
     setHeaders: (res, filePath) => {
         if (/\.(webp|png|jpe?g|svg|woff2?|ico)$/i.test(filePath)) {
-            res.setHeader('Cache-Control', 'public, max-age=2592000, immutable');
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        } else if (/\.(css|js)$/i.test(filePath)) {
+            res.setHeader(
+                'Cache-Control',
+                res.req?.query?.v
+                    ? 'public, max-age=31536000, immutable'
+                    : 'public, max-age=604800, stale-while-revalidate=86400'
+            );
         } else if (filePath.endsWith('.pdf')) {
             res.setHeader('Content-Type', 'application/pdf');
             res.setHeader('Content-Disposition', 'inline');
-            res.setHeader('Cache-Control', 'public, max-age=2592000, immutable');
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
         }
     }
 }));
@@ -550,6 +550,9 @@ app.use((req, res, next) => {
                 return next(err);
             }
             
+            // Ensure caches distinguish HTML vs Markdown agent responses
+            res.vary('Accept');
+
             // If the agent specifically requests markdown over html
             if (req.accepts(['html', 'text/markdown']) === 'text/markdown') {
                 res.set('Content-Type', 'text/markdown');
@@ -1056,6 +1059,7 @@ app.get('/search', searchLimiter, async (req, res) => {
 app.get('/calendar-activity', blockDirectApiAccess, async (req, res) => {
     try {
         const response = await axiosInstance.get(`${baseURL}/calendar-activity`, { params: req.query });
+        res.set('Cache-Control', 'private, max-age=300');
         res.json(response.data);
     } catch (error) {
         logBackendError('Calendar Activity Error', req, error);
@@ -1066,6 +1070,7 @@ app.get('/calendar-activity', blockDirectApiAccess, async (req, res) => {
 app.get('/daily-stats', blockDirectApiAccess, async (req, res) => {
     try {
         const response = await axiosInstance.get(`${baseURL}/daily-stats`, { params: req.query });
+        res.set('Cache-Control', 'private, max-age=300');
         res.json(response.data);
     } catch (error) {
         logBackendError('Daily Stats API Error', req, error);
@@ -1076,6 +1081,7 @@ app.get('/daily-stats', blockDirectApiAccess, async (req, res) => {
 app.get('/model-bounds', blockDirectApiAccess, async (req, res) => {
     try {
         const response = await axiosInstance.get(`${baseURL}/model-bounds`, { params: req.query });
+        res.set('Cache-Control', 'private, max-age=300');
         res.json(response.data);
     } catch (error) {
         logBackendError('Model Bounds API Error', req, error);
@@ -1104,7 +1110,6 @@ app.get('/stats', async (req, res) => {
                 selectedModelYear: req.query.modelYear || '', // NEW: Capture selected MY
                 selectedOrderType: req.query.orderType || 'all',
                 available_model_years: statsResponse.data.available_model_years || [], // NEW: Pass down the list
-                localRpoImageMap: res.locals.localRpoImageMap,
                 intColor: modules.intColor,
                 pagePath: '/stats',
                 canonicalPath: '/stats'
@@ -1140,7 +1145,6 @@ app.get('/stats', async (req, res) => {
                 selectedDrivetrain: req.query.drivetrain || '',
                 selectedState: req.query.state || '',
                 selectedCity: req.query.city || '',
-                localRpoImageMap: res.locals.localRpoImageMap,
                 intColor: modules.intColor,
                 pagePath: '/stats',
                 canonicalPath: req.originalUrl

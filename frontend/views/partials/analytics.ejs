@@ -1,9 +1,2 @@
-<!-- Google tag (gtag.js) -->
-<script nonce="<%= nonce %>" async src="https://www.googletagmanager.com/gtag/js?id=G-R81DG2Y5QE"></script>
-<script nonce="<%= nonce %>">
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-
-  gtag('config', 'G-R81DG2Y5QE');
-</script>
+<!-- Cloudflare Zaraz (server-side GA4, loaded with CSP nonce) -->
+<script defer src="/cdn-cgi/zaraz/i.js" referrerpolicy="origin" nonce="<%= nonce %>"></script>

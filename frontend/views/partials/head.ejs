@@ -102,7 +102,9 @@
   }
   else if (typeof pagePath !== 'undefined' && pagePath !== '/') {
       const pathSegment = pagePath.substring(1); 
-      const displayTitle = pathSegment.charAt(0).toUpperCase() + pathSegment.slice(1);
+      const displayTitle = pagePath === '/terms'
+          ? 'Terms of Use'
+          : pathSegment.charAt(0).toUpperCase() + pathSegment.slice(1);
       pageTitle = `${displayTitle} | GM Build Counts`;
       
       // Optional: Set specific descriptions for sub-pages here
@@ -110,6 +112,7 @@
       else if (pagePath === '/wheels') customDescription = "GM wheel RPO codes with images.";
       else if (pagePath === '/about') customDescription = "Per-Model Progress.";
       else if (pagePath === '/rpos') customDescription = "Model RPO codes, descriptions, and available images.";
+      else if (pagePath === '/terms') customDescription = "Terms of Use for GM Build Counts, including acceptable use, anti-scraping restrictions, third-party data disclaimers, and contact information.";
   }
 %>
 
@@ -190,7 +193,9 @@
 
   <% 
     const pathSegment = pagePath.substring(1); 
-    const displayTitle = pathSegment.charAt(0).toUpperCase() + pathSegment.slice(1);
+    const displayTitle = pagePath === '/terms'
+        ? 'Terms of Use'
+        : pathSegment.charAt(0).toUpperCase() + pathSegment.slice(1);
   %>
   
   <script type="application/ld+json" nonce="<%= nonce %>">
@@ -264,6 +269,16 @@
     "url": "https://www.gmbuildcounts.com/rpos",
     "name": "GM Regular Production Options (RPOs)",
     "description": "A comprehensive list and build counts for GM Regular Production Option (RPO) codes."
+  }
+  </script>
+  <% } else if (pagePath === '/terms') { %>
+  <script type="application/ld+json" nonce="<%= nonce %>">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "url": "https://www.gmbuildcounts.com/terms",
+    "name": "Terms of Use | GM Build Counts",
+    "description": "Terms of Use governing access to and use of GM Build Counts (gmbuildcounts.com)."
   }
   </script>
   <% } %>

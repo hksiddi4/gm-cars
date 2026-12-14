@@ -754,15 +754,30 @@ function formatCurrency(number) {
 // Initial Data Caching (stored once on app.locals to avoid per-request copying)
 const cachedHeaderImages = getHeaderImages();
 const localRpoImageMap = getLocalImageRPOs();
+let cachedCurrentYear = new Date().getFullYear();
+let nextYearRolloverMs = new Date(cachedCurrentYear + 1, 0, 1).getTime();
+
+function syncCurrentYear() {
+    const now = Date.now();
+    if (now >= nextYearRolloverMs) {
+        cachedCurrentYear = new Date(now).getFullYear();
+        nextYearRolloverMs = new Date(cachedCurrentYear + 1, 0, 1).getTime();
+        app.locals.currentYear = cachedCurrentYear;
+    }
+    return cachedCurrentYear;
+}
+
 Object.assign(app.locals, modules, {
     headerImages: cachedHeaderImages,
     localRpoImageMap,
     getRpoImageCandidates,
-    formatCurrency
+    formatCurrency,
+    currentYear: cachedCurrentYear
 });
 
 // --- GLOBAL MIDDLEWARE ---
 app.use((req, res, next) => {
+    syncCurrentYear();
     if (maintenanceMode && req.path !== '/maintenance' && !req.path.startsWith('/css') && !req.path.startsWith('/img')) {
         return res.redirect('/maintenance');
     }
@@ -783,6 +798,18 @@ app.get('/contact', (req, res) => {
         pagePath: '/contact',
         canonicalPath: '/contact'
     });
+});
+
+// Render the Terms of Use Page
+app.get('/terms', (req, res) => {
+    res.render('pages/terms', {
+        pagePath: '/terms',
+        canonicalPath: '/terms'
+    });
+});
+
+app.get(['/terms-of-use', '/terms-of-service', '/tos'], (req, res) => {
+    res.redirect(301, '/terms');
 });
 
 // 3. Handle the Form Submission

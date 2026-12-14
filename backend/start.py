@@ -1184,8 +1184,10 @@ def sort_price():
     engine = request.args.get('engine')
     trans = request.args.get('trans')
     drivetrain = request.args.get('drivetrain')
-    models_list = request.args.getlist('model') or request.args.getlist('model[]')
-    rpo = request.args.get('rpo')
+    raw_models = request.args.getlist('model') or request.args.getlist('model[]')
+    models_list = sorted({m.strip() for m in raw_models if m and m.strip()})
+    raw_rpos = request.args.getlist('rpo')
+    rpo_list = sorted({code.strip() for val in raw_rpos for code in val.split(',') if code.strip()})
     color = request.args.get('color')
     country = request.args.get('country')
     date = request.args.get('date')
@@ -1205,7 +1207,6 @@ def sort_price():
         page = 1
         offset = 0
 
-    rpo_list = []
     rpo_list_for_filtering = []
     rpo_n = 0
     conditions = []
@@ -1298,9 +1299,7 @@ def sort_price():
         conditions.append("dl.dealer_name = %s")
         params.append(dealer_name.strip())
 
-    if rpo:
-        rpo_list = rpo.split(',') if ',' in rpo else [rpo]
-        
+    if rpo_list:
         rpo_conditions = {
             "Z4B": ["v.modelYear = '2024'", "v.model = 'CAMARO'", "v.color_id IN (SELECT color_id FROM Colors WHERE color_name IN ('PANTHER BLACK MATTE', 'PANTHER BLACK METALLIC TINTCOAT'))"],
             "ZL4B": ["v.modelYear = '2024'", "v.model = 'CAMARO'", "v.trim = 'ZL1'", "v.color_id = (SELECT color_id FROM Colors WHERE color_name = 'PANTHER BLACK MATTE' LIMIT 1)"],
@@ -1361,7 +1360,7 @@ def sort_price():
             elif code not in ['H40', 'ZLT']:
                 rpo_list_for_filtering.append(code)
 
-        rpo_list_for_filtering = list(set(rpo_list_for_filtering))
+        rpo_list_for_filtering = sorted(set(rpo_list_for_filtering))
         rpo_n = len(rpo_list_for_filtering)
 
         if len(rpo_list_for_filtering) > 1:
@@ -1374,7 +1373,7 @@ def sort_price():
 
     where_clause = "WHERE " + " AND ".join(conditions) if conditions else ""
 
-    needs_group_by = bool(rpo and (rpo_n > 1 or 'ZLT' in rpo_list or 'H40' in rpo_list))
+    needs_group_by = bool(rpo_list and (rpo_n > 1 or 'ZLT' in rpo_list or 'H40' in rpo_list))
     if rpo_n > 1 and 'H40' not in rpo_list:
         rpo_clause = f"HAVING COUNT(DISTINCT opt.option_code) = {rpo_n}"
     else:
@@ -1578,39 +1577,42 @@ def sort_price():
     color_list = distinct_values['color_name']
     country_list = distinct_values['country']
     
-    inner_sql = f"""
-        SELECT v.vehicle_id
-        FROM Vehicles v {minimal_join_clause}
-        {where_clause}
-        {inner_group_by}
-        {rpo_clause}
-        {order_clause}
-        LIMIT %s OFFSET %s
-    """
+    if total_items == 0 or offset >= total_items:
+        viewTable = []
+    else:
+        inner_sql = f"""
+            SELECT v.vehicle_id
+            FROM Vehicles v {minimal_join_clause}
+            {where_clause}
+            {inner_group_by}
+            {rpo_clause}
+            {order_clause}
+            LIMIT %s OFFSET %s
+        """
 
-    select = f"""
-        SELECT STRAIGHT_JOIN
-            v.vehicle_id, v.vin, v.modelYear, v.model, v.body, v.trim,
-            e.engine_type, t.transmission_type, d.drivetrain_type,
-            c.color_name, v.msrp, o.country, dl.dealer_name, dl.location,
-            (SELECT GROUP_CONCAT(se.special_desc ORDER BY se.special_desc ASC SEPARATOR ', ')
-             FROM SpecialEditions se
-             WHERE se.vehicle_id = v.vehicle_id) AS special_desc
-        FROM (
-            {inner_sql}
-        ) AS page_keys
-        JOIN Vehicles v ON v.vehicle_id = page_keys.vehicle_id
-        JOIN Engines e ON v.engine_id = e.engine_id
-        JOIN Transmissions t ON v.transmission_id = t.transmission_id
-        JOIN Drivetrains d ON v.drivetrain_id = d.drivetrain_id
-        JOIN Colors c ON v.color_id = c.color_id
-        JOIN Orders o ON v.order_id = o.order_id
-        LEFT JOIN Dealers dl ON v.dealer_id = dl.dealer_id
-        {order_clause}
-    """
+        select = f"""
+            SELECT STRAIGHT_JOIN
+                v.vehicle_id, v.vin, v.modelYear, v.model, v.body, v.trim,
+                e.engine_type, t.transmission_type, d.drivetrain_type,
+                c.color_name, v.msrp, o.country, dl.dealer_name, dl.location,
+                (SELECT GROUP_CONCAT(se.special_desc ORDER BY se.special_desc ASC SEPARATOR ', ')
+                 FROM SpecialEditions se
+                 WHERE se.vehicle_id = v.vehicle_id) AS special_desc
+            FROM (
+                {inner_sql}
+            ) AS page_keys
+            JOIN Vehicles v ON v.vehicle_id = page_keys.vehicle_id
+            JOIN Engines e ON v.engine_id = e.engine_id
+            JOIN Transmissions t ON v.transmission_id = t.transmission_id
+            JOIN Drivetrains d ON v.drivetrain_id = d.drivetrain_id
+            JOIN Colors c ON v.color_id = c.color_id
+            JOIN Orders o ON v.order_id = o.order_id
+            LEFT JOIN Dealers dl ON v.dealer_id = dl.dealer_id
+            {order_clause}
+        """
 
-    query_params = params + [limit, offset]
-    viewTable = execute_read_query(conn, select, query_params)
+        query_params = params + [limit, offset]
+        viewTable = execute_read_query(conn, select, query_params)
 
     close_connection(conn)
 

@@ -1,11 +1,17 @@
 <!-- Pagination -->
 <% if (totalPages > 1) { %>
+<%
+    const pageHref = (p) => {
+        const qs = buildQuery({ ...baseQuery, page: p > 1 ? p : undefined });
+        return qs ? `?${qs}` : '/vehicles';
+    };
+%>
 <div class="pagination-wrapper">
     <nav aria-label="Page navigation">
         <ul class="pagination">
             <% if (currentPage > 1) { %>
                 <li class="page-item">
-                    <a class="page-link" href="?<%= buildQuery({ ...baseQuery, page: currentPage - 1 }) %>">Previous</a>
+                    <a class="page-link" href="<%= pageHref(currentPage - 1) %>">Previous</a>
                 </li>
             <% } %>
 
@@ -27,7 +33,7 @@
                 if (startPage > 1) {
             %>
                 <li class="page-item">
-                    <a class="page-link" href="?<%= buildQuery({ ...baseQuery, page: 1 }) %>">1</a>
+                    <a class="page-link" href="<%= pageHref(1) %>">1</a>
                 </li>
                 <li class="page-item disabled">
                     <span class="page-link">...</span>
@@ -41,7 +47,7 @@
                     </li>
                 <% } else { %>
                     <li class="page-item">
-                        <a class="page-link" href="?<%= buildQuery({ ...baseQuery, page: i }) %>"><%= i %></a>
+                        <a class="page-link" href="<%= pageHref(i) %>"><%= i %></a>
                     </li>
                 <% } %>
             <% } %>
@@ -51,13 +57,13 @@
                     <span class="page-link">...</span>
                 </li>
                 <li class="page-item">
-                    <a class="page-link" href="?<%= buildQuery({ ...baseQuery, page: totalPages }) %>"><%= totalPages %></a>
+                    <a class="page-link" href="<%= pageHref(totalPages) %>"><%= totalPages %></a>
                 </li>
             <% } %>
 
             <% if (currentPage < totalPages) { %>
                 <li class="page-item">
-                    <a class="page-link" href="?<%= buildQuery({ ...baseQuery, page: currentPage + 1 }) %>">Next</a>
+                    <a class="page-link" href="<%= pageHref(currentPage + 1) %>">Next</a>
                 </li>
             <% } %>
         </ul>

@@ -61,7 +61,7 @@
                         }) %>
 
                         <button type="submit" class="btn btn-primary mt-3 w-100">Apply Filters</button>
-                        <% if (selectedModels.length > 0 || selectedRPO || selectedTrim || selectedEngine || selectedTrans || selectedDrivetrain || selectedYear || selectedBody || selectedColor || selectedCountry || selectedOrder || (typeof selectedState !== 'undefined' && selectedState) || (typeof selectedCity !== 'undefined' && selectedCity) || (typeof selectedDealer !== 'undefined' && selectedDealer) || (typeof selectedDealerId !== 'undefined' && selectedDealerId)) { %>
+                        <% if (selectedModels.length > 0 || selectedRPO.length > 0 || selectedTrim || selectedEngine || selectedTrans || selectedDrivetrain || selectedYear || selectedBody || selectedColor || selectedCountry || selectedOrder || (typeof selectedDate !== 'undefined' && selectedDate) || (typeof selectedState !== 'undefined' && selectedState) || (typeof selectedCity !== 'undefined' && selectedCity) || (typeof selectedDealer !== 'undefined' && selectedDealer) || (typeof selectedDealerId !== 'undefined' && selectedDealerId)) { %>
                             <button type="button" id="clearFilters" class="btn btn-secondary mt-2 w-100">Clear All</button>
                         <% } %>
                     </form>
@@ -86,23 +86,31 @@
             function buildQuery(params) {
                 const query = [];
                 for (const [key, value] of Object.entries(params)) {
+                    if (key === 'page') {
+                        const pageNum = Number(value);
+                        if (!value || Number.isNaN(pageNum) || pageNum <= 1) continue;
+                    }
                     if (Array.isArray(value)) {
-                        value.forEach(v => query.push(`${key}=${encodeURIComponent(v)}`));
+                        value.forEach(v => {
+                            if (v !== undefined && v !== null && v !== '') {
+                                query.push(`${key}=${encodeURIComponent(v)}`);
+                            }
+                        });
                     } else if (value !== undefined && value !== null && value !== '') {
                         query.push(`${key}=${encodeURIComponent(value)}`);
                     }
                 }
+                return query.join('&');
+            }
 
-                const pageQuery = query.find(q => q.startsWith('page='));
-                const filtered = query.filter(q => !q.startsWith('page='));
-                if (pageQuery) filtered.push(pageQuery);
-
-                return filtered.join('&');
+            function buildUrl(params) {
+                const qs = buildQuery(params);
+                return qs ? `/vehicles?${qs}` : '/vehicles';
             }
 
             const baseQuery = {
                 model: selectedModels.length ? selectedModels : undefined,
-                rpo: selectedRPO,
+                rpo: selectedRPO.length ? selectedRPO.join(',') : undefined,
                 trim: selectedTrim,
                 engine: selectedEngine,
                 trans: selectedTrans,
@@ -131,7 +139,7 @@
                         %>
                         <span class="badge bg-secondary text-white d-inline-flex align-items-center gap-1 px-2 py-1" style="font-size: 0.85rem;">
                             Subdivision: <%= selectedState %>
-                            <a href="/vehicles?<%= buildQuery(qState) %>" class="text-white text-decoration-none ms-1 fw-bold" title="Remove Subdivision filter">&times;</a>
+                            <a href="<%= buildUrl(qState) %>" class="text-white text-decoration-none ms-1 fw-bold" title="Remove Subdivision filter">&times;</a>
                         </span>
                     <% } %>
                     <% if (typeof selectedCity !== 'undefined' && selectedCity) { %>
@@ -142,7 +150,7 @@
                         %>
                         <span class="badge bg-secondary text-white d-inline-flex align-items-center gap-1 px-2 py-1" style="font-size: 0.85rem;">
                             City: <%= selectedCity %>
-                            <a href="/vehicles?<%= buildQuery(qCity) %>" class="text-white text-decoration-none ms-1 fw-bold" title="Remove City filter">&times;</a>
+                            <a href="<%= buildUrl(qCity) %>" class="text-white text-decoration-none ms-1 fw-bold" title="Remove City filter">&times;</a>
                         </span>
                     <% } %>
                     <% if ((typeof selectedDealerId !== 'undefined' && selectedDealerId) || (typeof selectedDealer !== 'undefined' && selectedDealer)) { %>
@@ -156,7 +164,7 @@
                         %>
                         <span class="badge bg-secondary text-white d-inline-flex align-items-center gap-1 px-2 py-1" style="font-size: 0.85rem;">
                             Dealer: <%= dName %>
-                            <a href="/vehicles?<%= buildQuery(qDealer) %>" class="text-white text-decoration-none ms-1 fw-bold" title="Remove Dealer filter">&times;</a>
+                            <a href="<%= buildUrl(qDealer) %>" class="text-white text-decoration-none ms-1 fw-bold" title="Remove Dealer filter">&times;</a>
                         </span>
                     <% } %>
                 </div>
@@ -434,20 +442,71 @@
         const silveradoevRpo = <%- JSON.stringify(silveradoevRpo) %>;
         const sierraevRpo = <%- JSON.stringify(sierraevRpo) %>;
 
-        function buildQueryString(params) {
-            const queryStrings = Object.entries(params)
-                .filter(([key, value]) => value)
-                .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
-                .join('&');
-            return queryStrings;
+        function buildVehiclesUrl(params) {
+            const cleanParams = new URLSearchParams();
+            for (const [key, value] of params.entries()) {
+                const trimmed = String(value).trim();
+                if (!trimmed) continue;
+                if (key === 'page') {
+                    const pageNum = Number(trimmed);
+                    if (Number.isNaN(pageNum) || pageNum <= 1) continue;
+                }
+                cleanParams.append(key, trimmed);
+            }
+            const qs = cleanParams.toString();
+            return qs ? `/vehicles?${qs}` : '/vehicles';
+        }
+
+        function navigateWithParams(mutator) {
+            const params = new URLSearchParams(window.location.search);
+            params.delete('page');
+            if (typeof mutator === 'function') {
+                mutator(params);
+            }
+            const nextUrl = buildVehiclesUrl(params);
+            const currentUrl = window.location.pathname + window.location.search;
+            if (nextUrl !== currentUrl) {
+                window.location.assign(nextUrl);
+            }
+        }
+
+        function parseRpoParam(rpoParam) {
+            if (!rpoParam) return [];
+            return Array.from(new Set(
+                rpoParam.split(',').map(code => code.trim().toUpperCase()).filter(Boolean)
+            ));
+        }
+
+        function addRpoFilter(code) {
+            const normalized = String(code || '').trim().toUpperCase();
+            if (!normalized) return;
+            navigateWithParams(params => {
+                const rpoList = parseRpoParam(params.get('rpo'));
+                if (!rpoList.includes(normalized)) {
+                    rpoList.push(normalized);
+                }
+                params.set('rpo', rpoList.join(','));
+            });
+        }
+
+        function removeRpoFilter(code) {
+            const normalized = String(code || '').trim().toUpperCase();
+            navigateWithParams(params => {
+                const remaining = parseRpoParam(params.get('rpo')).filter(r => r !== normalized);
+                if (remaining.length) {
+                    params.set('rpo', remaining.join(','));
+                } else {
+                    params.delete('rpo');
+                }
+            });
         }
 
         function toggleOrder(type, ascValue, descValue, iconId) {
             selectedOrder = selectedOrder === ascValue ? descValue : ascValue;
             document.getElementById(iconId).className = selectedOrder === ascValue ? 'bi bi-chevron-up' : 'bi bi-chevron-down';
-            const params = new URLSearchParams(window.location.search);
-            params.set('order', selectedOrder);
-            window.location.search = params.toString();
+            navigateWithParams(params => {
+                params.set('order', selectedOrder);
+            });
         }
 
         function toggleMSRPOrder() {
@@ -523,26 +582,13 @@
 
             selectElement.addEventListener('change', function(event) {
                 const value = event.target.value;
-                const currentUrlParams = new URLSearchParams(window.location.search);
-                const url = new URL(window.location.pathname, window.location.origin);
-
-                // Re-add all existing params from current URL except page
-                for (const [key, val] of currentUrlParams.entries()) {
-                    if (key !== 'page' && key !== paramName) {
-                        // Use .append() instead of .set() so multiple 'model' keys are preserved
-                        url.searchParams.append(key, val); 
+                navigateWithParams(params => {
+                    if (value) {
+                        params.set(paramName, value);
+                    } else {
+                        params.delete(paramName);
                     }
-                }
-
-                // Set or delete the specific changed filter value
-                if (value) {
-                    url.searchParams.set(paramName, value);
-                } else {
-                    url.searchParams.delete(paramName);
-                }
-
-                url.searchParams.set('page', 1);
-                window.location.href = url.toString();
+                });
             });
         }
 
@@ -560,92 +606,131 @@
         }
 
         document.addEventListener('DOMContentLoaded', function() {
-            const rpoDataSets = [
-                { data: intColor, label: 'Interior Color' },
-                { data: camaroRpo, label: 'Camaro' },
-                { data: corvetteRpo, label: 'Corvette' },
-                { data: corvetteGSXRpo, label: 'Corvette Grand Sport X' },
-                { data: escaladeRpo, label: 'Escalade' },
-                { data: escaladeiqRpo, label: 'Escalade IQ' },
-                { data: ct4Rpo, label: 'CT4' },
-                { data: ct4vRpo, label: 'CT4-V' },
-                { data: ct5Rpo, label: 'CT5' },
-                { data: ct5vRpo, label: 'CT5-V' },
-                { data: hummerRpo, label: 'Hummer EV Pickup' },
-                { data: hummersuvRpo, label: 'Hummer EV SUV' },
-                { data: celestiqRpo, label: 'Celestiq' },
-                { data: silveradoevRpo, label: 'Silverado EV' },
-                { data: sierraevRpo, label: 'Sierra EV' }
-            ];
+            let rpoCatalogCache = null;
+            function getRpoCatalog() {
+                if (rpoCatalogCache) return rpoCatalogCache;
 
-            const rawMasterMap = {};
-            rpoDataSets.forEach(set => {
-                Object.entries(set.data).forEach(([code, description]) => {
-                    if (!description || description.trim() === "") return;
+                const rpoDataSets = [
+                    { data: intColor, label: 'Interior Color' },
+                    { data: camaroRpo, label: 'Camaro' },
+                    { data: corvetteRpo, label: 'Corvette' },
+                    { data: corvetteGSXRpo, label: 'Corvette Grand Sport X' },
+                    { data: escaladeRpo, label: 'Escalade' },
+                    { data: escaladeiqRpo, label: 'Escalade IQ' },
+                    { data: ct4Rpo, label: 'CT4' },
+                    { data: ct4vRpo, label: 'CT4-V' },
+                    { data: ct5Rpo, label: 'CT5' },
+                    { data: ct5vRpo, label: 'CT5-V' },
+                    { data: hummerRpo, label: 'Hummer EV Pickup' },
+                    { data: hummersuvRpo, label: 'Hummer EV SUV' },
+                    { data: celestiqRpo, label: 'Celestiq' },
+                    { data: silveradoevRpo, label: 'Silverado EV' },
+                    { data: sierraevRpo, label: 'Sierra EV' }
+                ];
 
-                    const cleanDesc = description.trim();
+                const rawMasterMap = {};
+                rpoDataSets.forEach(set => {
+                    Object.entries(set.data).forEach(([code, description]) => {
+                        if (!description || description.trim() === "") return;
 
-                    if (!rawMasterMap[code]) {
-                        rawMasterMap[code] = {};
-                    }
-                    if (!rawMasterMap[code][cleanDesc]) {
-                        rawMasterMap[code][cleanDesc] = new Set();
-                    }
+                        const cleanDesc = description.trim();
+                        if (!rawMasterMap[code]) {
+                            rawMasterMap[code] = {};
+                        }
+                        if (!rawMasterMap[code][cleanDesc]) {
+                            rawMasterMap[code][cleanDesc] = new Set();
+                        }
 
-                    rawMasterMap[code][cleanDesc].add(set.label);
+                        rawMasterMap[code][cleanDesc].add(set.label);
+                    });
                 });
-            });
 
-            const rpoDescriptions = {};
-            Object.entries(rawMasterMap).forEach(([code, descGroup]) => {
-                rpoDescriptions[code] = Object.entries(descGroup).map(([desc, labelsSet]) => {
-                    const labelsArray = Array.from(labelsSet);
-                    return `${desc} - ${labelsArray.join(', ')}`;
+                const rpoDescriptions = {};
+                const rpoSearchEntries = [];
+                Object.entries(rawMasterMap).forEach(([code, descGroup]) => {
+                    const descList = Object.entries(descGroup).map(([desc, labelsSet]) => {
+                        return `${desc} - ${Array.from(labelsSet).join(', ')}`;
+                    });
+                    rpoDescriptions[code] = descList;
+                    rpoSearchEntries.push({
+                        rpo: code,
+                        rpoLower: code.toLowerCase(),
+                        descList,
+                        joinedDescLower: descList.join(' | ').toLowerCase()
+                    });
                 });
-            });
+
+                rpoCatalogCache = { rpoDescriptions, rpoSearchEntries };
+                return rpoCatalogCache;
+            }
+
+            function appendHighlightedText(parent, text, queryLower) {
+                if (!queryLower) {
+                    parent.appendChild(document.createTextNode(text));
+                    return;
+                }
+                const textLower = text.toLowerCase();
+                let start = 0;
+                let idx = textLower.indexOf(queryLower, start);
+                while (idx !== -1) {
+                    if (idx > start) {
+                        parent.appendChild(document.createTextNode(text.slice(start, idx)));
+                    }
+                    const span = document.createElement('span');
+                    span.className = 'highlight';
+                    span.textContent = text.slice(idx, idx + queryLower.length);
+                    parent.appendChild(span);
+                    start = idx + queryLower.length;
+                    idx = textLower.indexOf(queryLower, start);
+                }
+                if (start < text.length) {
+                    parent.appendChild(document.createTextNode(text.slice(start)));
+                }
+            }
 
             const rpoSearchInput = document.getElementById('rpoSearchInput');
             const rpoResults = document.getElementById('rpoResults');
+            const selectedRPOsContainer = document.getElementById('selectedRPOs');
 
             rpoSearchInput.addEventListener('keydown', function(e) {
                 if (e.key === 'Enter') {
                     e.preventDefault();
-                    
                     const code = rpoSearchInput.value.toUpperCase().trim();
-                    
                     // Only trigger search if the code is exactly 3 characters long
                     if (code.length === 3) {
-                        const url = new URL(window.location.href);
-                        const currentRPO = url.searchParams.get('rpo');
-                        let newRPO;
-
-                        if (currentRPO) {
-                            const rpoSet = new Set(currentRPO.split(','));
-                            rpoSet.add(code);
-                            newRPO = Array.from(rpoSet).join(',');
-                        } else {
-                            newRPO = code;
-                        }
-
-                        url.searchParams.set('rpo', newRPO);
-                        url.searchParams.set('page', '1');
-                        window.location.href = url.toString();
+                        addRpoFilter(code);
                     }
                 }
             });
 
+            selectedRPOsContainer.addEventListener('click', function(e) {
+                const tag = e.target.closest('button[data-rpo]');
+                if (tag) {
+                    removeRpoFilter(tag.dataset.rpo);
+                }
+            });
+
+            rpoResults.addEventListener('click', function(e) {
+                const li = e.target.closest('li[data-rpo]');
+                if (li) {
+                    addRpoFilter(li.dataset.rpo);
+                }
+            });
+
             window.renderSelectedRPOs = function() {
-                const container = document.getElementById('selectedRPOs');
-                container.innerHTML = '';
+                selectedRPOsContainer.innerHTML = '';
                 const url = new URL(window.location.href);
-                const rpoParam = url.searchParams.get('rpo');
-                if (!rpoParam) return;
-                const rpos = rpoParam.split(',');
+                const rpos = parseRpoParam(url.searchParams.get('rpo'));
+                if (!rpos.length) return;
+
+                const { rpoDescriptions } = getRpoCatalog();
+                const fragment = document.createDocumentFragment();
 
                 rpos.forEach(code => {
                     const tag = document.createElement('button');
                     tag.type = 'button';
                     tag.className = 'rpo-tag';
+                    tag.dataset.rpo = code;
 
                     const descArray = rpoDescriptions[code] || [];
 
@@ -689,22 +774,11 @@
 
                     content.appendChild(document.createTextNode('\u00A0×'));
                     tag.appendChild(content);
-
-                    tag.addEventListener('click', () => {
-                        const newRpos = rpos.filter(r => r !== code);
-                        const url = new URL(window.location.href);
-                        if (newRpos.length) {
-                            url.searchParams.set('rpo', newRpos.join(','));
-                        } else {
-                            url.searchParams.delete('rpo');
-                        }
-                        url.searchParams.set('page', 1);
-                        window.location.href = url.toString();
-                    });
-
-                    container.appendChild(tag);
+                    fragment.appendChild(tag);
                 });
-            }
+
+                selectedRPOsContainer.appendChild(fragment);
+            };
 
             renderSelectedRPOs();
 
@@ -716,39 +790,40 @@
                 rpoResults.innerHTML = '';
 
                 if (query.length > 1) {
-                    Object.entries(rpoDescriptions).filter(([rpo, descArray]) => {
-                        return rpo.includes(query) || descArray.some(d => d.toLowerCase().includes(query.toLowerCase()));
-                    }).forEach(([rpo, descArray]) => {
+                    const queryLower = query.toLowerCase();
+                    const { rpoSearchEntries } = getRpoCatalog();
+                    const fragment = document.createDocumentFragment();
+                    let matches = 0;
+
+                    for (let i = 0; i < rpoSearchEntries.length && matches < 50; i++) {
+                        const entry = rpoSearchEntries[i];
+                        if (!entry.rpoLower.includes(queryLower) && !entry.joinedDescLower.includes(queryLower)) {
+                            continue;
+                        }
+                        matches++;
+
                         const li = document.createElement('li');
                         li.classList.add('list-group-item');
                         li.style.cursor = 'pointer';
+                        li.dataset.rpo = entry.rpo;
 
-                        const highlightedRpo = rpo.replace(new RegExp(query, 'gi'), match => `<span class="highlight">${match}</span>`);
-                        const highlightedDescriptions = descArray.map(desc => {
-                            return desc.replace(new RegExp(query, 'gi'), match => `<span class="highlight">${match}</span>`);
+                        const strong = document.createElement('strong');
+                        appendHighlightedText(strong, entry.rpo, queryLower);
+                        li.appendChild(strong);
+                        li.appendChild(document.createTextNode(':\u00A0 '));
+
+                        const descSpan = document.createElement('span');
+                        descSpan.className = 'small text-muted';
+                        entry.descList.forEach((desc, idx) => {
+                            if (idx > 0) descSpan.appendChild(document.createTextNode(' | '));
+                            appendHighlightedText(descSpan, desc, queryLower);
                         });
+                        li.appendChild(descSpan);
 
-                        li.innerHTML = `<strong>${highlightedRpo}</strong>:&nbsp; <span class="small text-muted">${highlightedDescriptions.join(' | ')}</span>`;
-                        
-                        li.addEventListener('click', () => {
-                            const url = new URL(window.location.href);
-                            const currentRPO = url.searchParams.get('rpo');
-                            let newRPO;
+                        fragment.appendChild(li);
+                    }
 
-                            if (currentRPO) {
-                                const rpoSet = new Set(currentRPO.split(','));
-                                rpoSet.add(rpo);
-                                newRPO = Array.from(rpoSet).join(',');
-                            } else {
-                                newRPO = rpo;
-                            }
-
-                            url.searchParams.set('rpo', newRPO);
-                            window.location.href = url.toString();
-                        });
-
-                        rpoResults.appendChild(li);
-                    });
+                    rpoResults.appendChild(fragment);
                 }
             });
 
@@ -777,102 +852,53 @@
                 });
             }
 
-            const rpoSelectElement = document.getElementById('rpoSelect');
-            if (rpoSelectElement) {
-                rpoSelectElement.addEventListener('change', function(event) {
-                    const value = event.target.value;
-                    const currentUrlParams = new URLSearchParams(window.location.search);
-                    const url = new URL(window.location.pathname, window.location.origin);
-
-                    for (const [key, val] of currentUrlParams.entries()) {
-                        if (key !== 'page' && key !== 'rpo') {
-                            url.searchParams.set(key, val);
-                        }
-                    }
-
-                    if (value) {
-                        url.searchParams.set('rpo', value);
-                    } else {
-                        url.searchParams.delete('rpo');
-                    }
-
-                    url.searchParams.set('page', 1);
-                    window.location.href = url.toString();
-                });
-            }
-            addSelectListener('yearSelect', 'year');
-            addSelectListener('bodySelect', 'body');
-            addSelectListener('trimSelect', 'trim');
-            addSelectListener('engineSelect', 'engine');
-            addSelectListener('transSelect', 'trans');
-            addSelectListener('drivetrainSelect', 'drivetrain');
-            addSelectListener('colorSelect', 'color');
-            addSelectListener('countrySelect', 'country');
+            const SELECT_FILTER_IDS = [
+                ['yearSelect', 'year'],
+                ['bodySelect', 'body'],
+                ['trimSelect', 'trim'],
+                ['engineSelect', 'engine'],
+                ['transSelect', 'trans'],
+                ['drivetrainSelect', 'drivetrain'],
+                ['colorSelect', 'color'],
+                ['countrySelect', 'country']
+            ];
+            addSelectListener('rpoSelect', 'rpo');
+            SELECT_FILTER_IDS.forEach(([id, param]) => addSelectListener(id, param));
 
             filterForm.addEventListener('submit', function(event) {
                 event.preventDefault();
+                navigateWithParams(params => {
+                    params.delete('model');
+                    filterForm.querySelectorAll('input[type="checkbox"]:checked').forEach(cb => {
+                        params.append('model', cb.value);
+                    });
 
-                const params = new URLSearchParams();
-                const currentUrlParams = new URLSearchParams(window.location.search);
+                    SELECT_FILTER_IDS.forEach(([id, paramName]) => {
+                        const el = document.getElementById(id);
+                        if (el) {
+                            if (el.value) params.set(paramName, el.value);
+                            else params.delete(paramName);
+                        }
+                    });
 
-                // Preserve existing RPO and Date parameters if present
-                if (currentUrlParams.has('rpo')) {
-                    params.set('rpo', currentUrlParams.get('rpo'));
-                }
-                if (currentUrlParams.has('date')) {
-                    params.set('date', currentUrlParams.get('date'));
-                }
-                if (currentUrlParams.has('state')) {
-                    params.set('state', currentUrlParams.get('state'));
-                }
-                if (currentUrlParams.has('city')) {
-                    params.set('city', currentUrlParams.get('city'));
-                }
-                if (currentUrlParams.has('dealer')) {
-                    params.set('dealer', currentUrlParams.get('dealer'));
-                }
-                if (currentUrlParams.has('dealer_id')) {
-                    params.set('dealer_id', currentUrlParams.get('dealer_id'));
-                }
-                if (currentUrlParams.has('dealer_name')) {
-                    params.set('dealer_name', currentUrlParams.get('dealer_name'));
-                }
-
-                const checkboxes = filterForm.querySelectorAll('input[type="checkbox"]');
-                checkboxes.forEach(cb => {
-                    if (cb.checked) params.append('model', cb.value);
+                    if (selectedOrder) params.set('order', selectedOrder);
                 });
+            });
 
-                const addIfPresent = (id, paramName) => {
-                    const el = document.getElementById(id);
-                    if (el && el.value) {
-                        params.set(paramName, el.value);
-                    } else if (!el && currentUrlParams.has(paramName)) {
-                        params.set(paramName, currentUrlParams.get(paramName));
+            const tableBody = document.querySelector('#allTable tbody');
+            if (tableBody) {
+                tableBody.addEventListener('mousedown', function(event) {
+                    if (event.target.closest('tr[data-url]')) {
+                        handleMouseDown(event);
                     }
-                };
-
-                addIfPresent('yearSelect', 'year');
-                addIfPresent('bodySelect', 'body');
-                addIfPresent('trimSelect', 'trim');
-                addIfPresent('engineSelect', 'engine');
-                addIfPresent('transSelect', 'trans');
-                addIfPresent('drivetrainSelect', 'drivetrain');
-                addIfPresent('colorSelect', 'color');
-                addIfPresent('countrySelect', 'country');
-                
-                if (selectedOrder) params.set('order', selectedOrder);
-
-                params.set('page', 1);
-
-                window.location.href = `/vehicles?${params.toString()}`;
-            });
-
-            document.querySelectorAll('#allTable tbody tr').forEach(row => {
-                const url = row.getAttribute('data-url');
-                row.addEventListener('mousedown', handleMouseDown);
-                row.addEventListener('click', (event) => handleRowClick(url, event));
-            });
+                });
+                tableBody.addEventListener('click', function(event) {
+                    const row = event.target.closest('tr[data-url]');
+                    if (row) {
+                        handleRowClick(row.getAttribute('data-url'), event);
+                    }
+                });
+            }
 
             document.getElementById('vinHeader')?.addEventListener('click', toggleVINOrder);
             document.getElementById('vinHeader')?.addEventListener('keydown', e => {

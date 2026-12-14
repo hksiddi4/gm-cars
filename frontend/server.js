@@ -430,10 +430,37 @@ const originalGet = axiosInstance.get;
 const buildCacheKey = (url, params) => {
     if (!params || typeof params !== 'object') return url;
     const sorted = Object.keys(params).sort().reduce((acc, k) => {
-        acc[k] = params[k];
+        const rawVal = params[k];
+        if (rawVal === undefined || rawVal === null || rawVal === '') return acc;
+
+        if (k === 'page') {
+            const pageNum = Number(rawVal);
+            if (!Number.isNaN(pageNum) && pageNum <= 1) return acc;
+        }
+
+        if (k === 'rpo') {
+            const rpos = Array.from(new Set(
+                (Array.isArray(rawVal) ? rawVal : [rawVal])
+                    .flatMap(v => String(v).split(','))
+                    .map(s => s.trim())
+                    .filter(Boolean)
+            )).sort();
+            if (rpos.length) acc[k] = rpos.join(',');
+            return acc;
+        }
+
+        if (Array.isArray(rawVal)) {
+            const items = Array.from(new Set(
+                rawVal.map(v => String(v).trim()).filter(Boolean)
+            )).sort();
+            if (items.length) acc[k] = items;
+            return acc;
+        }
+
+        acc[k] = rawVal;
         return acc;
     }, {});
-    return url + '?' + JSON.stringify(sorted);
+    return Object.keys(sorted).length ? url + '?' + JSON.stringify(sorted) : url;
 };
 axiosInstance.get = async (url, config) => {
     const key = buildCacheKey(url, config?.params);
@@ -925,12 +952,60 @@ app.get('/about', async (req, res) => {
 app.get('/vehicles', async (req, res) => {
     const startTime = performance.now();
     try {
-        // Axios 'params' automatically converts req.query into a URL string
-        const response = await axiosInstance.get(`${baseURL}/vehicles`, { params: req.query });
+        const backendParams = {};
+        for (const [k, rawVal] of Object.entries(req.query)) {
+            if (rawVal === undefined || rawVal === null || rawVal === '') continue;
+            if (k === 'model[]') continue;
+            if (Array.isArray(rawVal)) {
+                const cleaned = rawVal.map(v => String(v).trim()).filter(Boolean);
+                if (cleaned.length) backendParams[k] = cleaned;
+            } else {
+                const trimmed = String(rawVal).trim();
+                if (trimmed) backendParams[k] = trimmed;
+            }
+        }
+
+        const rawModels = req.query.model || req.query['model[]'];
+        const selectedModels = Array.from(new Set(
+            (Array.isArray(rawModels) ? rawModels : (rawModels ? [rawModels] : []))
+                .map(v => String(v).trim())
+                .filter(Boolean)
+        ));
+        if (selectedModels.length) {
+            backendParams.model = selectedModels;
+        } else {
+            delete backendParams.model;
+        }
+
+        const rawRpoList = Array.isArray(req.query.rpo) ? req.query.rpo : (req.query.rpo ? [req.query.rpo] : []);
+        const selectedRPO = Array.from(new Set(
+            rawRpoList.flatMap(v => String(v).split(',')).map(s => s.trim()).filter(Boolean)
+        ));
+        if (selectedRPO.length) {
+            backendParams.rpo = selectedRPO.join(',');
+        } else {
+            delete backendParams.rpo;
+        }
+
+        const limit = Math.min(parseInt(backendParams.limit, 10) || 100, 250);
+        const page = Math.max(1, parseInt(backendParams.page, 10) || 1);
+        if (page > 1) {
+            backendParams.page = page;
+        } else {
+            delete backendParams.page;
+        }
+
+        const canonicalParams = new URLSearchParams();
+        for (const [k, v] of Object.entries(backendParams)) {
+            if (Array.isArray(v)) v.forEach(item => canonicalParams.append(k, item));
+            else canonicalParams.set(k, String(v));
+        }
+        const canonicalQs = canonicalParams.toString();
+        const canonicalPath = canonicalQs ? `/vehicles?${canonicalQs}` : '/vehicles';
+
+        // Axios 'params' automatically converts backendParams into a URL string
+        const response = await axiosInstance.get(`${baseURL}/vehicles`, { params: backendParams });
         const data = response.data;
-        
-        const limit = Math.min(parseInt(req.query.limit) || 100, 250);
-        const page = parseInt(req.query.page) || 1;
 
         // Clean up MSRP formatting
         const vehicle_data = Array.isArray(data.data) ? data.data : [];
@@ -953,25 +1028,25 @@ app.get('/vehicles', async (req, res) => {
             limit: limit,
             elapsedTime: ((performance.now() - startTime) / 1000).toFixed(2),
             elapsedMs: (performance.now() - startTime).toFixed(2),
-            selectedYear: req.query.year,
-            selectedBody: req.query.body,
-            selectedTrim: req.query.trim,
-            selectedEngine: req.query.engine,
-            selectedTrans: req.query.trans,
-            selectedDrivetrain: req.query.drivetrain,
-            selectedColor: req.query.color,
-            selectedCountry: req.query.country,
-            selectedOrder: req.query.order,
-            selectedDate: req.query.date,
-            selectedRPO: typeof req.query.rpo === 'string' ? req.query.rpo.split(',') : (req.query.rpo || []),
-            selectedModels: Array.isArray(req.query.model) ? req.query.model : (req.query.model ? [req.query.model] : []),
-            selectedState: req.query.state || '',
-            selectedCity: req.query.city || '',
-            selectedDealer: req.query.dealer || '',
-            selectedDealerId: req.query.dealer_id || '',
-            selectedDealerName: req.query.dealer_name || '',
+            selectedYear: backendParams.year,
+            selectedBody: backendParams.body,
+            selectedTrim: backendParams.trim,
+            selectedEngine: backendParams.engine,
+            selectedTrans: backendParams.trans,
+            selectedDrivetrain: backendParams.drivetrain,
+            selectedColor: backendParams.color,
+            selectedCountry: backendParams.country,
+            selectedOrder: backendParams.order,
+            selectedDate: backendParams.date,
+            selectedRPO,
+            selectedModels,
+            selectedState: backendParams.state || '',
+            selectedCity: backendParams.city || '',
+            selectedDealer: backendParams.dealer || '',
+            selectedDealerId: backendParams.dealer_id || '',
+            selectedDealerName: backendParams.dealer_name || '',
             pagePath: '/vehicles',
-            canonicalPath: req.originalUrl
+            canonicalPath
         });
     } catch (error) {
         logBackendError('Vehicles Route Error', req, error);

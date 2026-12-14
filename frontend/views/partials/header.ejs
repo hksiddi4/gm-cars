@@ -5,6 +5,16 @@
     [aria-expanded="true"] .collapse-chevron {
         transform: rotate(-180deg);
     }
+    #sidebar {
+        visibility: hidden;
+        pointer-events: none;
+        transition: transform 0.2s ease-in-out, top 0.3s ease-in-out, height 0.3s ease-in-out, visibility 0s linear 0.2s;
+    }
+    #sidebar.show {
+        visibility: visible;
+        pointer-events: auto;
+        transition: transform 0.2s ease-in-out, top 0.3s ease-in-out, height 0.3s ease-in-out, visibility 0s linear 0s;
+    }
 </style>
 
 <header id="main-header" style="background-color: transparent;" data-nosnippet>
@@ -23,7 +33,7 @@
                 <a href="/" class="text-white" style="text-decoration: none;">GM Build Counts</a>
             </h1>
         </div>
-        <nav class="collapse" id="sidebar" aria-label="Main Navigation">
+        <nav id="sidebar" aria-label="Main Navigation" aria-hidden="true" inert>
             <ul class="nav flex-column mt-2">
                 <li class="nav-item mb-3">
                     <form id="searchVIN" action="/search" method="GET" class="d-flex">
@@ -108,6 +118,8 @@
         function setSidebarOpen(isOpen) {
             if (!sidebar) return;
             sidebar.classList.toggle('show', isOpen);
+            sidebar.setAttribute('aria-hidden', String(!isOpen));
+            sidebar.inert = !isOpen;
             if (toggler) {
                 toggler.setAttribute('aria-expanded', String(isOpen));
                 toggler.classList.toggle('collapsed', !isOpen);
@@ -125,12 +137,67 @@
         }
 
         if (statsToggle && statsMenu) {
+            let statsTransitionTimer = null;
+            let statsTransitionHandler = null;
+
+            function clearStatsTransition() {
+                if (statsTransitionTimer) {
+                    clearTimeout(statsTransitionTimer);
+                    statsTransitionTimer = null;
+                }
+                if (statsTransitionHandler) {
+                    statsMenu.removeEventListener('transitionend', statsTransitionHandler);
+                    statsTransitionHandler = null;
+                }
+            }
+
+            function finishStatsTransition(isOpen) {
+                clearStatsTransition();
+                statsMenu.classList.remove('collapsing');
+                statsMenu.classList.add('collapse');
+                statsMenu.classList.toggle('show', isOpen);
+                statsMenu.style.height = '';
+            }
+
             statsToggle.addEventListener('click', function(e) {
                 e.preventDefault();
-                const isOpen = !statsMenu.classList.contains('show');
-                statsMenu.classList.toggle('show', isOpen);
+                const isOpen = statsToggle.getAttribute('aria-expanded') !== 'true';
                 statsToggle.setAttribute('aria-expanded', String(isOpen));
                 statsToggle.classList.toggle('collapsed', !isOpen);
+
+                clearStatsTransition();
+
+                if (isOpen) {
+                    const currentHeight = statsMenu.classList.contains('collapsing')
+                        ? statsMenu.getBoundingClientRect().height
+                        : 0;
+                    statsMenu.classList.remove('collapse', 'show');
+                    statsMenu.classList.add('collapsing');
+                    statsMenu.style.height = currentHeight + 'px';
+                    void statsMenu.offsetHeight;
+                    statsMenu.style.height = statsMenu.scrollHeight + 'px';
+                } else {
+                    statsMenu.style.height = statsMenu.getBoundingClientRect().height + 'px';
+                    void statsMenu.offsetHeight;
+                    statsMenu.classList.remove('collapse', 'show');
+                    statsMenu.classList.add('collapsing');
+                    statsMenu.style.height = '0px';
+                }
+
+                if (parseFloat(getComputedStyle(statsMenu).transitionDuration) === 0) {
+                    finishStatsTransition(isOpen);
+                    return;
+                }
+
+                statsTransitionHandler = function(ev) {
+                    if (ev.target === statsMenu && ev.propertyName === 'height') {
+                        finishStatsTransition(isOpen);
+                    }
+                };
+                statsMenu.addEventListener('transitionend', statsTransitionHandler);
+                statsTransitionTimer = setTimeout(function() {
+                    finishStatsTransition(isOpen);
+                }, 400);
             });
         }
 

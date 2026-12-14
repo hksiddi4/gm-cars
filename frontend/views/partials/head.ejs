@@ -75,7 +75,12 @@
           if (year === 2025 && cgiTrim === '1SV' && color === 'GBL') {
               color = 'GXD'; rpos = rpos.replace(/GBL/g, 'GXD');
           }
-          if (color === 'GKA' && modelUpper === 'CT4' && year >= 2024) {
+          if (options.includes('WOY') || (modelUpper === 'CT5' && (color === 'GNW' || v.color_name === 'MIDNIGHT STONE FROST'))) {
+              if (color && color !== 'GBA') {
+                  rpos = rpos.split('_').map(c => c === color ? 'GBA' : c).join('_');
+              }
+              color = 'GBA';
+          } else if (color === 'GKA' && modelUpper === 'CT4' && year >= 2024) {
               color = 'GXD';
           } else if (color === 'GBA') {
               const specialColors = {

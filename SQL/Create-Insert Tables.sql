@@ -453,6 +453,7 @@ UPDATE Colors SET rpo_code = 'GLG' WHERE color_name = 'MOONLIGHT MATTE';
 UPDATE Colors SET rpo_code = 'GSJ' WHERE color_name = 'FLARE METALLIC';
 UPDATE Colors SET rpo_code = 'GAB' WHERE color_name = 'BLACK CHERRY TINTCOAT';
 UPDATE Colors SET rpo_code = 'GLG' WHERE color_name = 'MIDNIGHT STEEL FROST';
+UPDATE Colors SET rpo_code = 'GNW' WHERE color_name = 'MIDNIGHT STONE FROST';
 UPDATE Colors SET rpo_code = 'G42' WHERE color_name = 'SANDSTONE';
 UPDATE Colors SET rpo_code = 'G4J' WHERE color_name = 'VIBRANT WHITE TRICOAT';
 UPDATE Colors SET rpo_code = 'GAG' WHERE color_name = 'MONARCH ORANGE';

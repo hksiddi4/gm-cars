@@ -499,6 +499,12 @@
                   descText = "ONYX BLACK"; // GMC
               }
           }
+          if (rpoCode === 'GNW') {
+              const vinDisplayColor = (vinExtColor && vinExtColor[vin.vin]) || vin.color_name;
+              if (vinDisplayColor && colorMap[vinDisplayColor] === 'GNW') {
+                  descText = vinDisplayColor;
+              }
+          }
 
           const descHTML = descText 
             ? `<div>${descText}</div>` 
@@ -554,6 +560,13 @@
                 return;
             } else {
                 element.innerHTML = `<div>ONYX BLACK</div>`;
+                return;
+            }
+        }
+        if (rpoCode === 'GNW') {
+            const vinDisplayColor = (vinExtColor && vinExtColor[vin.vin]) || vin.color_name;
+            if (vinDisplayColor && colorMap[vinDisplayColor] === 'GNW') {
+                element.innerHTML = `<div>${vinDisplayColor}</div>`;
                 return;
             }
         }
@@ -712,7 +725,17 @@
         rpos = rpos.replace(/GBL/g, 'GXD');
       }
 
-      if (color === 'GKA' && modelUpper === 'CT4' && modelYear >= 2024) {
+      if (options.includes('WOY') || (modelUpper === 'CT5' && (color === 'GNW' || colorName === 'MIDNIGHT STONE FROST'))) {
+        unsupportedColors = colorName || 'MIDNIGHT STONE FROST';
+        if (color && color !== 'GBA') {
+          rpos = rpos.split('_').map(c => c === color ? 'GBA' : c).join('_');
+        }
+        color = 'GBA';
+        if (options.includes('WOX') && colorInt) {
+          let customIntRpo = options.find(opt => opt !== 'HMR' && Object.keys(intColor).includes(opt));
+          unsupportedInts = vinIntColor[vin.vin] || customIntRpo || colorInt;
+        }
+      } else if (color === 'GKA' && modelUpper === 'CT4' && modelYear >= 2024) {
         unsupportedColors = color;
         color = 'GXD';
       } else if (options.includes('WOX')) {

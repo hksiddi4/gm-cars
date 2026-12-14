@@ -144,6 +144,7 @@ BEGIN
 		UNION ALL SELECT 'Z6X', 'Extreme Off-Road Package'
 		UNION ALL SELECT 'WFP', 'Omega Edition'
 		UNION ALL SELECT 'WOX', 'Curated by Cadillac'
+		UNION ALL SELECT 'WOY', 'F1® Collector Series'
 		UNION ALL SELECT 'ZRA', 'Quail Silver Limited Edition'
 		UNION ALL SELECT 'USA', 'Stars & Steel Limited Edition'
 		UNION ALL SELECT 'V8V', 'Precision Package'
@@ -155,7 +156,8 @@ BEGIN
     LEFT JOIN SpecialEditions se ON se.vehicle_id = v.vehicle_id AND se.special_desc = special_map.special_desc
     WHERE se.special_id IS NULL
     AND (special_map.rpo_code != 'PCK' OR v.model = 'CT5')
-    AND (special_map.rpo_code != 'WOX' OR v.model IN ('CT5', 'ESCALADE IQ'));
+    AND (special_map.rpo_code != 'WOX' OR v.model IN ('CT5', 'ESCALADE IQ'))
+    AND (special_map.rpo_code != 'WOY' OR (v.model = 'CT5' AND v.trim = 'V-SERIES BLACKWING'));
 
     COMMIT;
 END //

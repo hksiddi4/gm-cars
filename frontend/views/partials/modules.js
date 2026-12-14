@@ -3314,6 +3314,7 @@ const ct5vRpo = {
   "WK7": "Super Cruise 1 Package",
   "WKA": "Super Cruise 2 Package",
   "WOX": "Curated by Cadillac",
+  "WOY": "F1® Collector Series",
   "XES": "Enclosed shipping carrier",
   "XLC": "Launch Control",
   "XVR": "Surround Vision Recorder",

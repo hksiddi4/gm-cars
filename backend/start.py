@@ -183,6 +183,7 @@ SQL Query: SELECT COUNT(*) AS `Count` FROM Vehicles v LEFT JOIN Colors c ON v.co
 """
 
 SPECIAL_EDITION_PATTERNS = [
+    (r"\bf1(?:\s?(?:®|\(r\)))?\s+collector(?:'?s)?\s+(?:series|edition)\b|\bwoy\b", "F1® Collector Series", None),
     (r"\bcurated\s+by\s+cadillac\b|\bwox\b", "Curated by Cadillac", None),
     (r"\bcollector'?s?\s+edition\b", "Collectors Edition", None),
     (r"\bgarage\s*56(?:\s+special\s+edition)?\b", "Garage 56", None),
@@ -249,7 +250,7 @@ SPECIFIC_COLOR_PHRASES = [
     "DEEP OCEAN TINTCOAT", "DEEP SPACE METALLIC", "GALACTIC GRAY METALLIC",
     "GRAPHITE BLUE METALLIC", "INTERSTELLAR WHITE", "KINGFISHER METALLIC",
     "LIQUID STEEL TRICOAT", "MAGNUS METAL FROST", "MANHATTAN METALLIC",
-    "MAVERICK NOIR FROST", "METEORITE METALLIC", "MIDNIGHT STEEL FROST",
+    "MAVERICK NOIR FROST", "METEORITE METALLIC", "MIDNIGHT STEEL FROST", "MIDNIGHT STONE FROST",
     "NEPTUNE BLUE MATTE", "PITCH GRAY METALLIC", "POLAR WHITE TRICOAT",
     "SILVER ICE METALLIC", "SLATE GRAY METALLIC", "SUPERNOVA METALLIC",
     "ARC BLUE METALLIC", "BARBED WIRE FROST", "BLACK RAVEN FROST",
@@ -1337,6 +1338,7 @@ def sort_price():
             "ZLT": ["v.modelYear = '2024'", "v.model = 'CT5'", "v.trim = 'V-SERIES BLACKWING'", "opt.option_code IN ('ZLT', 'ZLV')"],
             "V8V": ["v.model = 'CT5'", "v.trim = 'V-SERIES BLACKWING'"],
             "PCK1": ["v.modelYear = '2026'", "v.model = 'CT5'", "v.trim = 'V-SERIES BLACKWING'", "v.color_id = (SELECT color_id FROM Colors WHERE color_name = 'DEEP OCEAN TINTCOAT' LIMIT 1)"],
+            "WOY": ["v.model = 'CT5'", "v.trim = 'V-SERIES BLACKWING'", "v.transmission_id = (SELECT transmission_id FROM Transmissions WHERE transmission_type = 'M6' LIMIT 1)", "v.color_id = (SELECT color_id FROM Colors WHERE color_name = 'MIDNIGHT STONE FROST' LIMIT 1)"],
             "Z6X": ["v.model IN ('HUMMER EV SUV', 'HUMMER EV PICKUP')"],
             "WFP": ["v.modelYear = '2024'", "v.model = 'HUMMER EV SUV'", "v.trim = '3X'", "v.color_id = (SELECT color_id FROM Colors WHERE color_name = 'NEPTUNE BLUE MATTE' LIMIT 1)"],
         }

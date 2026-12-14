@@ -280,7 +280,7 @@ CROSS JOIN (
     UNION ALL SELECT 'FEB', 'Z52 Sport Performance Package'
     UNION ALL SELECT 'FEY', 'Z52 Track Performance Package'
     UNION ALL SELECT 'WOX', 'Curated by Cadillac'
-	-- UNION ALL SELECT '', 'F1 Collector Edition'
+    UNION ALL SELECT 'WOY', 'F1® Collector Series'
 ) AS special_map ON opt.option_code = special_map.rpo_code
 WHERE NOT EXISTS (
     SELECT 1
@@ -288,7 +288,8 @@ WHERE NOT EXISTS (
     WHERE se.vehicle_id = v.vehicle_id 
     AND se.special_desc = special_map.special_desc
 )
-AND (special_map.rpo_code != 'PCK' OR v.model = 'CT5');
+AND (special_map.rpo_code != 'PCK' OR v.model = 'CT5')
+AND (special_map.rpo_code != 'WOY' OR (v.model = 'CT5' AND v.trim = 'V-SERIES BLACKWING'));
 drop table SpecialEditions;
 
 -- Add ZLZ dual-meaning special edition logic

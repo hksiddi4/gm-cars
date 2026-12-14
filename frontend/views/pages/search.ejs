@@ -133,6 +133,10 @@
                           matchedSeat = seatCode[rpo];
                         }
                       });
+
+                      if (matchedIntColor === 'N/A' && data.rpo_codes.includes('WOY')) {
+                        matchedIntColor = 'JET BLACK W/ JET BLACK ACCENTS W/FULL SEMI-ANILINE LEATHER SEATS W/ CUSTOM QUILTING AND CARBON FIBER FRONT SEATBACKS';
+                      }
                       
                       if (vinIntColor && vinIntColor[data.vin]) {
                         matchedIntColor = vinIntColor[data.vin];
@@ -704,6 +708,9 @@
       if (!colorInt && vinIntColor[vin.vin]) {
         colorInt = 'HJD'; // Default to Jet Black RPO for the image generator
       }
+      if (!colorInt && options.includes('WOY')) {
+        colorInt = 'HMR';
+      }
 
       let unsupportedColors = null;
       const unsupportedColorNames = [
@@ -733,7 +740,11 @@
         color = 'GBA';
         if (options.includes('WOX') && colorInt) {
           let customIntRpo = options.find(opt => opt !== 'HMR' && Object.keys(intColor).includes(opt));
-          unsupportedInts = vinIntColor[vin.vin] || customIntRpo || colorInt;
+          if (vinIntColor[vin.vin] || customIntRpo) {
+            unsupportedInts = vinIntColor[vin.vin] || customIntRpo;
+          } else if (!options.includes('WOY')) {
+            unsupportedInts = colorInt;
+          }
         }
       } else if (color === 'GKA' && modelUpper === 'CT4' && modelYear >= 2024) {
         unsupportedColors = color;

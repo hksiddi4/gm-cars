@@ -366,12 +366,20 @@
     }
 
     let baseParams = "";
-    if (typeof selectedYear !== 'undefined' && selectedYear) baseParams += "&year=" + encodeURIComponent(selectedYear);
-    if (typeof selectedModel !== 'undefined' && selectedModel) baseParams += "&model=" + encodeURIComponent(selectedModel);
-    if (typeof selectedBody !== 'undefined' && selectedBody) baseParams += "&body=" + encodeURIComponent(selectedBody);
-    if (typeof selectedTrim !== 'undefined' && selectedTrim) baseParams += "&trim=" + encodeURIComponent(selectedTrim);
-    if (typeof selectedEngine !== 'undefined' && selectedEngine) baseParams += "&engine=" + encodeURIComponent(selectedEngine);
-    if (typeof selectedTrans !== 'undefined' && selectedTrans) baseParams += "&trans=" + encodeURIComponent(selectedTrans);
+    const appendBaseParam = (key, val) => {
+        if (Array.isArray(val)) {
+            val.forEach(item => { if (item) baseParams += "&" + key + "=" + encodeURIComponent(item); });
+        } else if (val) {
+            baseParams += "&" + key + "=" + encodeURIComponent(val);
+        }
+    };
+    if (typeof selectedYear !== 'undefined') appendBaseParam('year', selectedYear);
+    if (typeof selectedModel !== 'undefined') appendBaseParam('model', selectedModel);
+    if (typeof selectedBody !== 'undefined') appendBaseParam('body', selectedBody);
+    if (typeof selectedTrim !== 'undefined') appendBaseParam('trim', selectedTrim);
+    if (typeof selectedEngine !== 'undefined') appendBaseParam('engine', selectedEngine);
+    if (typeof selectedTrans !== 'undefined') appendBaseParam('trans', selectedTrans);
+    if (typeof selectedDrivetrain !== 'undefined') appendBaseParam('drivetrain', selectedDrivetrain);
 %>
     <%- include('../partials/header'); %>
     <main id="main-content" class="custom-container mb-5">
@@ -1258,26 +1266,24 @@
     <!-- Filter Sync Script -->
     <script nonce="<%= nonce %>">
         document.addEventListener('DOMContentLoaded', function () {
-            const filters = ['filterYear', 'filterModel', 'filterBody', 'filterTrim', 'filterEngine', 'filterTrans'];
-            const url = new URL(window.location.href);
+            const paramMap = {
+                filterYear: 'year',
+                filterModel: 'model',
+                filterBody: 'body',
+                filterTrim: 'trim',
+                filterEngine: 'engine',
+                filterTrans: 'trans'
+            };
 
-            filters.forEach(id => {
+            Object.entries(paramMap).forEach(([id, param]) => {
                 const el = document.getElementById(id);
                 if (!el) return;
                 el.addEventListener('change', function () {
                     const value = this.value;
-                    const paramMap = {
-                        filterYear: 'year',
-                        filterModel: 'model',
-                        filterBody: 'body',
-                        filterTrim: 'trim',
-                        filterEngine: 'engine',
-                        filterTrans: 'trans'
-                    };
-                    const param = paramMap[id];
+                    const url = new URL(window.location.href);
                     if (value) url.searchParams.set(param, value);
                     else url.searchParams.delete(param);
-                    
+
                     window.location.href = url.toString();
                 });
             });
@@ -2149,10 +2155,25 @@
     <!-- Dealerships Interactive Drill-Down & Chart Script -->
     <% if (activeCategory === 'dealers') { %>
         <script nonce="<%= nonce %>">
-            const dealersData = <%- JSON.stringify(dealers_data || []) %>;
-            const baseParams = "<%= baseParams %>";
-            const initialSelectedState = "<%= typeof selectedState !== 'undefined' ? selectedState : '' %>";
-            const initialSelectedCity = "<%= typeof selectedCity !== 'undefined' ? selectedCity : '' %>";
+            const dealersData = <%- JSON.stringify(dealers_data || []).replace(/</g, '\\u003c') %>;
+            const baseParams = <%- JSON.stringify(baseParams || '').replace(/</g, '\\u003c') %>;
+            const initialSelectedState = <%- JSON.stringify(typeof selectedState !== 'undefined' ? selectedState : '').replace(/</g, '\\u003c') %>;
+            const initialSelectedCity = <%- JSON.stringify(typeof selectedCity !== 'undefined' ? selectedCity : '').replace(/</g, '\\u003c') %>;
+
+            function buildDealerVehiclesUrl(extraParams) {
+                const params = new URLSearchParams();
+                Object.entries(extraParams || {}).forEach(([key, val]) => {
+                    if (val !== undefined && val !== null && val !== '') {
+                        params.set(key, String(val));
+                    }
+                });
+                const filterParams = new URLSearchParams(baseParams.startsWith('&') ? baseParams.slice(1) : baseParams);
+                for (const [key, val] of filterParams.entries()) {
+                    if (val) params.append(key, val);
+                }
+                const qs = params.toString();
+                return qs ? `/vehicles?${qs}` : '/vehicles';
+            }
 
             let currentSelectedState = null;
             let currentSelectedCity = null;
@@ -2478,7 +2499,7 @@
                 document.getElementById('citiesCounterBadge').textContent = `${stateObj.cities.length} Cities`;
 
                 const btnStateVeh = document.getElementById('btnViewAllStateVehicles');
-                btnStateVeh.href = `/vehicles?state=${encodeURIComponent(stateObj.state)}${baseParams}`;
+                btnStateVeh.href = buildDealerVehiclesUrl({ state: stateObj.state });
                 btnStateVeh.innerHTML = `<i class="bi bi-car-front-fill me-1"></i> View All ${stateObj.state} Vehicles (${formatNumber(stateObj.total_count)})`;
 
                 const tbody = document.getElementById('tbodyCities');
@@ -2498,12 +2519,17 @@
                         <td class="align-middle fw-bold">${formatNumber(c.total_count)}</td>
                         <td class="align-middle">${formatPercent(c.percent_of_state)}</td>
                         <td class="align-middle">${formatNumber(c.dealer_count)}</td>
-                        <td class="align-middle text-center" onclick="event.stopPropagation();">
-                            <a href="/vehicles?state=${encodeURIComponent(stateObj.state)}&city=${encodeURIComponent(c.city)}${baseParams}" class="btn model-btn btn-stats-veh btn-sm text-nowrap" title="View matching vehicles in ${c.city}">
+                        <td class="align-middle text-center">
+                            <a href="#" class="btn model-btn btn-stats-veh btn-sm text-nowrap" title="View matching vehicles in ${c.city}">
                                 <i class="bi bi-car-front-fill me-1"></i> View Vehicles
                             </a>
                         </td>
                     `;
+                    const cityVehLink = tr.querySelector('a.btn-stats-veh');
+                    if (cityVehLink) {
+                        cityVehLink.href = buildDealerVehiclesUrl({ state: stateObj.state, city: c.city });
+                        cityVehLink.closest('td')?.addEventListener('click', (e) => e.stopPropagation());
+                    }
                     tr.addEventListener('click', () => drillDownToCity(c.city));
                     tbody.appendChild(tr);
                 });
@@ -2550,7 +2576,7 @@
                 document.getElementById('backToStateCitiesBtnText').textContent = `Cities in ${currentSelectedState.state}`;
 
                 const btnCityVeh = document.getElementById('btnViewAllCityVehicles');
-                btnCityVeh.href = `/vehicles?state=${encodeURIComponent(currentSelectedState.state)}&city=${encodeURIComponent(cityObj.city)}${baseParams}`;
+                btnCityVeh.href = buildDealerVehiclesUrl({ state: currentSelectedState.state, city: cityObj.city });
                 btnCityVeh.innerHTML = `<i class="bi bi-car-front-fill me-1"></i> View All ${cityObj.city} Vehicles (${formatNumber(cityObj.total_count)})`;
 
                 const tbody = document.getElementById('tbodyDealers');
@@ -2563,7 +2589,7 @@
                     const zipDisplay = d.zip || extractZip(d.location) || 'N/A';
                     tr.title = `Click to view matching vehicles at ${d.dealer_name}${d.location ? ' - ' + d.location : ''}`;
                     tr.dataset.location = d.location || '';
-                    const vehLink = `/vehicles?dealer_id=${encodeURIComponent(d.dealer_id || '')}&dealer_name=${encodeURIComponent(d.dealer_name)}&state=${encodeURIComponent(currentSelectedState.state)}&city=${encodeURIComponent(cityObj.city)}${baseParams}`;
+                    const vehLink = buildDealerVehiclesUrl({ dealer_id: d.dealer_id, dealer_name: d.dealer_name, state: currentSelectedState.state, city: cityObj.city });
                     tr.innerHTML = `
                         <td class="align-middle">${idx + 1}</td>
                         <td class="align-middle text-start fw-bold text-dark">${d.dealer_name}</td>

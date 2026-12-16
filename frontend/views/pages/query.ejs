@@ -195,6 +195,7 @@
         }
 
         function handleRowClick(url, event) {
+            if (event.target.closest('a.table-link-overlay')) return;
             const distance = Math.abs(event.clientX - startX);
             if (distance > 5) return;
             window.location.href = url;
@@ -486,7 +487,11 @@
 
                     tr.appendChild(td);
                 });
-                
+
+                if (data['VIN']) {
+                    window.linkifyTableRow?.(tr, `/search?vin=${encodeURIComponent(data['VIN'])}`);
+                }
+
                 tBody.appendChild(tr);
             });
         }

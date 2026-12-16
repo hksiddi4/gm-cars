@@ -551,10 +551,8 @@
                 }
             }
 
-            table.addEventListener('click', function(e) {
-                const cell = e.target.closest('td, th');
-                const row = e.target.closest('tr');
-                if (!cell) return;
+            function getCellUrl(cell, row) {
+                if (!cell) return null;
 
                 const isHeader = cell.tagName === 'TH';
                 const isFirstColumn = cell.cellIndex === 0;
@@ -564,20 +562,20 @@
                 const isStatusCell = className.includes('green') || className.includes('yellow');
                 const isExcluded = cell.cellIndex === 10 || cell.hasAttribute('colspan');
 
-                if (isHeader && !cell.classList.contains('clickable-header')) return;
-                if (isFirstColumn && !cell.classList.contains('clickable-model')) return;
+                if (isHeader && !cell.classList.contains('clickable-header')) return null;
+                if (isFirstColumn && !cell.classList.contains('clickable-model')) return null;
 
-                if (!isHeader && !isFirstColumn && !isStatusCell) return;
-                if (isExcluded) return;
+                if (!isHeader && !isFirstColumn && !isStatusCell) return null;
+                if (isExcluded) return null;
 
                 if (isHeader) {
-                    if (/^\d{4}$/.test(year)) window.location.href = `/vehicles?year=${year}`;
-                    return;
+                    return /^\d{4}$/.test(year) ? `/vehicles?year=${year}` : null;
                 }
 
+                if (!row) return null;
                 const model = row.getAttribute('search-model');
                 const isMulti = row.getAttribute('data-multi-model') === 'true';
-                let params = [];
+                const params = [];
 
                 if (model === "CORVETTE" && isMulti) {
                     if (year === "2019") {
@@ -597,8 +595,32 @@
                     params.push(`year=${year}`);
                 }
 
-                if (params.length > 0) {
-                    window.location.href = '/vehicles?' + params.join('&');
+                return params.length > 0 ? ('/vehicles?' + params.join('&')) : null;
+            }
+
+            for (let colIndex = 1; colIndex <= 9; colIndex++) {
+                const headerUrl = getCellUrl(headers[colIndex], null);
+                if (headerUrl) {
+                    window.linkifyTableCell?.(headers[colIndex], headerUrl);
+                }
+            }
+
+            tbodyRows.forEach(row => {
+                Array.from(row.cells).forEach(cell => {
+                    const cellUrl = getCellUrl(cell, row);
+                    if (cellUrl) {
+                        window.linkifyTableCell?.(cell, cellUrl);
+                    }
+                });
+            });
+
+            table.addEventListener('click', function(e) {
+                if (e.target.closest('a.table-link-overlay')) return;
+                const cell = e.target.closest('td, th');
+                const row = e.target.closest('tr');
+                const url = getCellUrl(cell, row);
+                if (url) {
+                    window.location.href = url;
                 }
             });
         });

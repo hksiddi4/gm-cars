@@ -2175,6 +2175,16 @@
                 return qs ? `/vehicles?${qs}` : '/vehicles';
             }
 
+            function buildDealerDrillUrl(stateCode, cityName) {
+                const url = new URL(window.location.href);
+                url.searchParams.set('category', 'dealers');
+                if (stateCode) url.searchParams.set('state', stateCode);
+                else url.searchParams.delete('state');
+                if (cityName) url.searchParams.set('city', cityName);
+                else url.searchParams.delete('city');
+                return url.pathname + url.search;
+            }
+
             let currentSelectedState = null;
             let currentSelectedCity = null;
             let currentDrillLevel = 'state';
@@ -2530,7 +2540,11 @@
                         cityVehLink.href = buildDealerVehiclesUrl({ state: stateObj.state, city: c.city });
                         cityVehLink.closest('td')?.addEventListener('click', (e) => e.stopPropagation());
                     }
-                    tr.addEventListener('click', () => drillDownToCity(c.city));
+                    window.linkifyTableRow?.(tr, buildDealerDrillUrl(stateObj.state, c.city), { spaDrill: true });
+                    tr.addEventListener('click', (e) => {
+                        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                        drillDownToCity(c.city);
+                    });
                     tbody.appendChild(tr);
                 });
 
@@ -2590,6 +2604,7 @@
                     tr.title = `Click to view matching vehicles at ${d.dealer_name}${d.location ? ' - ' + d.location : ''}`;
                     tr.dataset.location = d.location || '';
                     const vehLink = buildDealerVehiclesUrl({ dealer_id: d.dealer_id, dealer_name: d.dealer_name, state: currentSelectedState.state, city: cityObj.city });
+                    tr.setAttribute('data-url', vehLink);
                     tr.innerHTML = `
                         <td class="align-middle">${idx + 1}</td>
                         <td class="align-middle text-start fw-bold text-dark">${d.dealer_name}</td>
@@ -2597,7 +2612,9 @@
                         <td class="align-middle fw-bold">${formatNumber(d.total_count)}</td>
                         <td class="align-middle">${formatPercent(d.percent_of_city)}</td>
                     `;
-                    tr.addEventListener('click', () => {
+                    window.linkifyTableRow?.(tr, vehLink);
+                    tr.addEventListener('click', (e) => {
+                        if (e.target.closest('a.table-link-overlay')) return;
                         window.location.href = vehLink;
                     });
                     tbody.appendChild(tr);
@@ -2695,8 +2712,12 @@
 
                 // Level 1 States Row Click Listeners
                 document.querySelectorAll('.drill-state-row').forEach(row => {
-                    row.addEventListener('click', () => {
-                        const state = row.dataset.state;
+                    const state = row.dataset.state;
+                    if (state) {
+                        window.linkifyTableRow?.(row, buildDealerDrillUrl(state), { spaDrill: true });
+                    }
+                    row.addEventListener('click', (e) => {
+                        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                         if (state) drillDownToState(state);
                     });
                 });
@@ -3292,26 +3313,37 @@
             document.getElementById('annualPrevBtn')?.addEventListener('click', () => typeof changeAnnualYear === 'function' && changeAnnualYear(-1));
             document.getElementById('annualNextBtn')?.addEventListener('click', () => typeof changeAnnualYear === 'function' && changeAnnualYear(1));
 
+            function getSafePkgUrl(rawUrl) {
+                if (!rawUrl) return null;
+                try {
+                    const parsed = new URL(rawUrl, window.location.origin);
+                    if (parsed.origin !== window.location.origin || parsed.pathname !== '/vehicles') return null;
+                    const allowedKeys = ['year', 'date', 'rpo', 'model', 'trim'];
+                    const safePairs = [];
+                    for (const key of allowedKeys) {
+                        const val = parsed.searchParams.get(key);
+                        if (val && /^[A-Za-z0-9 _.,:+/-]{1,100}$/.test(val)) {
+                            safePairs.push(`${key}=${encodeURIComponent(val)}`);
+                        }
+                    }
+                    return safePairs.length > 0 ? ('/vehicles?' + safePairs.join('&')) : null;
+                } catch (e) {
+                    return null;
+                }
+            }
+
             // Package Rows
             document.querySelectorAll('.pkg-row').forEach(row => {
-                row.addEventListener('click', () => {
-                    const rawUrl = row.getAttribute('data-url');
-                    if (!rawUrl) return;
-                    try {
-                        const parsed = new URL(rawUrl, window.location.origin);
-                        if (parsed.origin !== window.location.origin || parsed.pathname !== '/vehicles') return;
-                        const allowedKeys = ['year', 'date', 'rpo', 'model', 'trim'];
-                        const safePairs = [];
-                        for (const key of allowedKeys) {
-                            const val = parsed.searchParams.get(key);
-                            if (val && /^[A-Za-z0-9 _.,:+/-]{1,100}$/.test(val)) {
-                                safePairs.push(`${key}=${encodeURIComponent(val)}`);
-                            }
-                        }
-                        if (safePairs.length > 0) {
-                            window.location.assign('/vehicles?' + safePairs.join('&'));
-                        }
-                    } catch (e) {}
+                const safeUrl = getSafePkgUrl(row.getAttribute('data-url'));
+                if (safeUrl) {
+                    window.linkifyTableRow?.(row, safeUrl);
+                }
+                row.addEventListener('click', (e) => {
+                    if (e.target.closest('a.table-link-overlay')) return;
+                    const targetUrl = getSafePkgUrl(row.getAttribute('data-url'));
+                    if (targetUrl) {
+                        window.location.assign(targetUrl);
+                    }
                 });
             });
 

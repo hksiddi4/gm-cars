@@ -521,32 +521,27 @@
             startX = event.clientX;
         }
 
-        function handleRowClick(url, event) {
-            const distance = Math.abs(event.clientX - startX);
-            if (distance > 5) {
-                return;
-            }
-
+        function getSafeRowUrl(url) {
             if (typeof url !== 'string') {
-                return;
+                return null;
             }
 
             const trimmedUrl = url.trim();
             try {
                 const parsedUrl = new URL(trimmedUrl, window.location.origin);
                 if (parsedUrl.origin !== window.location.origin) {
-                    return;
+                    return null;
                 }
 
                 const safePathname = parsedUrl.pathname;
 
                 if (!safePathname.startsWith('/')) {
-                    return;
+                    return null;
                 }
 
                 // Allow only expected internal vehicles routes.
                 if (!/^\/(vehicles|search)(\/[A-Za-z0-9._~!$&'()*+,;=:@%-]*)?$/.test(safePathname)) {
-                    return;
+                    return null;
                 }
 
                 // Rebuild a safe query string from allowlisted params only.
@@ -570,9 +565,25 @@
                 }
 
                 const safeSearch = sanitizedParams.toString();
-                window.location.assign(safePathname + (safeSearch ? `?${safeSearch}` : ''));
+                return safePathname + (safeSearch ? `?${safeSearch}` : '');
             } catch (e) {
+                return null;
+            }
+        }
+
+        function handleRowClick(url, event) {
+            if (event.target.closest('a.table-link-overlay')) {
                 return;
+            }
+
+            const distance = Math.abs(event.clientX - startX);
+            if (distance > 5) {
+                return;
+            }
+
+            const safeUrl = getSafeRowUrl(url);
+            if (safeUrl) {
+                window.location.assign(safeUrl);
             }
         }
 
@@ -887,6 +898,9 @@
 
             const tableBody = document.querySelector('#allTable tbody');
             if (tableBody) {
+                tableBody.querySelectorAll('tr[data-url]').forEach(row => {
+                    window.linkifyTableRow?.(row, getSafeRowUrl(row.getAttribute('data-url')));
+                });
                 tableBody.addEventListener('mousedown', function(event) {
                     if (event.target.closest('tr[data-url]')) {
                         handleMouseDown(event);

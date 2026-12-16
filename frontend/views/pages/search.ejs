@@ -279,6 +279,8 @@
     }
 
     function handleRowClick(url, event) {
+      if (event.target.closest('a.table-link-overlay')) return;
+
       const distance = Math.abs(event.clientX - startX);
       if (distance > 5) return;
 
@@ -1092,6 +1094,10 @@
       });
 
       document.querySelectorAll('#rpoTable tbody tr').forEach(row => {
+        const safeUrl = getSafeNavigationUrl(row.getAttribute('data-url'));
+        if (safeUrl) {
+          window.linkifyTableRow?.(row, safeUrl);
+        }
         row.addEventListener('mousedown', handleMouseDown);
         row.addEventListener('click', (event) => {
           const url = row.getAttribute('data-url');

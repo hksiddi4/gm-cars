@@ -315,6 +315,28 @@
     .color-link {
         color: rgb(103, 103, 103) !important;
     }
+
+    /* Stretched link overlay for redirecting table rows/cells */
+    .table-link-cell {
+        position: relative;
+    }
+    .table-link-overlay {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        display: block;
+        text-decoration: none;
+        background: transparent !important;
+        border: 0 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        color: inherit;
+    }
+    .table-link-cell > a:not(.table-link-overlay),
+    .table-link-cell > button {
+        position: relative;
+        z-index: 2;
+    }
 </style>
 <script nonce="<%= nonce %>">
     (function () {

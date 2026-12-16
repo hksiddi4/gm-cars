@@ -20,6 +20,51 @@
     <%= vin.trim || 'N/A' %> 
   </title>
   <%- include('../partials/analytics'); %>
+  <style>
+    .gallery-strip-wrapper {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+      max-width: 100%;
+    }
+    #image-gallery {
+      flex: 0 1 auto;
+      min-width: 0;
+      padding: 8px 2px;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    #image-gallery::-webkit-scrollbar {
+      display: none;
+    }
+    .gallery-nav-btn {
+      flex: 0 0 auto;
+      width: 28px;
+      height: 56px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background-color: rgba(255, 255, 255, 0.07);
+      color: #d1d1d1;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 4px;
+      padding: 0;
+      font-size: 0.9rem;
+      line-height: 1;
+      cursor: pointer;
+      transition: background-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
+    }
+    .gallery-nav-btn:hover:not(:disabled) {
+      background-color: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+    }
+    .gallery-nav-btn:disabled {
+      opacity: 0.25;
+      cursor: default;
+    }
+  </style>
 </head>
 <body>
   <%- include('../partials/header'); %>
@@ -68,8 +113,10 @@
 
             <button id="prev" style="display: none;" aria-label="Previous Image">&#10094;</button>
             <button id="next" style="display: none;" aria-label="Next Image">&#10095;</button>
-            <div style="display: flex; justify-content: center;">
+            <div class="gallery-strip-wrapper" id="gallery-strip-wrapper">
+              <button type="button" id="gallery-prev" class="gallery-nav-btn" aria-label="Scroll thumbnails left" style="display: none;">&#10094;</button>
               <div id="image-gallery"></div>
+              <button type="button" id="gallery-next" class="gallery-nav-btn" aria-label="Scroll thumbnails right" style="display: none;">&#10095;</button>
             </div>
           </div>
           <div class="table-responsive no-mobile-scroll" style="text-align: left; justify-content: flex-start;">
@@ -826,6 +873,41 @@
       let initialLoad = true;
       let imageSwapTimeout;
       const gallery = document.getElementById('image-gallery');
+      const galleryWrapper = document.getElementById('gallery-strip-wrapper');
+      const galleryPrev = document.getElementById('gallery-prev');
+      const galleryNext = document.getElementById('gallery-next');
+
+      function updateGalleryNav() {
+        if (!gallery || !galleryWrapper || !galleryPrev || !galleryNext) return;
+        const isVisible = gallery.style.display !== 'none';
+        const hasOverflow = isVisible && gallery.scrollWidth > galleryWrapper.clientWidth + 1;
+        if (hasOverflow) {
+          galleryPrev.style.display = 'inline-flex';
+          galleryNext.style.display = 'inline-flex';
+          galleryPrev.disabled = gallery.scrollLeft <= 1;
+          galleryNext.disabled = gallery.scrollLeft + gallery.clientWidth >= gallery.scrollWidth - 1;
+        } else {
+          galleryPrev.style.display = 'none';
+          galleryNext.style.display = 'none';
+        }
+      }
+
+      if (galleryPrev && galleryNext && gallery) {
+        galleryPrev.addEventListener('click', () => {
+          const step = Math.max(210, Math.round(gallery.clientWidth * 0.75));
+          gallery.scrollBy({ left: -step, behavior: 'smooth' });
+        });
+        galleryNext.addEventListener('click', () => {
+          const step = Math.max(210, Math.round(gallery.clientWidth * 0.75));
+          gallery.scrollBy({ left: step, behavior: 'smooth' });
+        });
+        gallery.addEventListener('scroll', updateGalleryNav, { passive: true });
+        if (typeof ResizeObserver === 'function' && galleryWrapper) {
+          new ResizeObserver(updateGalleryNav).observe(galleryWrapper);
+        } else {
+          window.addEventListener('resize', updateGalleryNav);
+        }
+      }
 
       function updateGallery(topDown) {
         urls = [];
@@ -872,6 +954,7 @@
         gallery.innerHTML = '';
         if (urls.length === 1 && urls[0] === ghostImg) {
           gallery.style.display = 'none';
+          updateGalleryNav();
           document.getElementById('corvette-roof-toggle').style.display = 'none'; // <-- ADD THIS LINE
         } else {
           gallery.style.display = 'flex';
@@ -902,11 +985,13 @@
               thumbWrapper.classList.remove('shimmer');
               thumb.style.opacity = '1';
               thumb.alt = `Thumbnail ${index + 1}`;
+              updateGalleryNav();
             };
             
             thumb.onerror = () => {
               thumbWrapper.style.display = 'none';
               urls[index] = null;
+              updateGalleryNav();
               if (currentIndex === index) moveToNextValid();
             };
             
@@ -915,6 +1000,7 @@
             thumbWrapper.appendChild(thumb);
             gallery.appendChild(thumbWrapper);
           });
+          requestAnimationFrame(updateGalleryNav);
         }
       }
 
@@ -958,6 +1044,8 @@
           urls = [ghostImg];
           currentIndex = 0;
           gallery.innerHTML = ''; 
+          gallery.style.display = 'none';
+          updateGalleryNav();
           document.getElementById('prev').style.display = 'none';
           document.getElementById('next').style.display = 'none';
           document.getElementById('corvette-roof-toggle').style.display = 'none'; // <-- ADD THIS LINE

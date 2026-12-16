@@ -3,14 +3,27 @@
     <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2 px-3">
         <span style="color: rgb(113, 113, 113);">&copy; 2023 - <%= typeof currentYear !== 'undefined' ? currentYear : new Date().getFullYear() %> Bumbleboy92</span>
         <style>
+            footer.footer {
+                margin-top: auto;
+                padding: 2.25rem 0 1.25rem;
+            }
+            footer.footer::before {
+                content: "";
+                display: block;
+                width: 100%;
+                border-top: 1px solid rgba(255, 255, 255, 0.08);
+                margin-bottom: 1.25rem;
+            }
             .footer-link,
-            .footer-contact-link { color: #717171; transition: color 0.2s; }
+            .footer-contact-link { color: #717171; text-decoration: none; transition: color 0.2s; }
             .footer-link:hover,
             .footer-contact-link:hover { color: #ffffff; }
+            .footer-sep { color: rgba(255, 255, 255, 0.25); user-select: none; }
         </style>
-        <nav aria-label="Footer navigation" class="d-flex align-items-center gap-3">
-            <a href="/terms" class="text-decoration-underline footer-link">Terms of Use</a>
-            <a href="/contact" class="text-decoration-underline footer-link footer-contact-link">Contact Us</a>
+        <nav aria-label="Footer navigation" class="d-flex align-items-center gap-2">
+            <a href="/terms" class="text-decoration-none footer-link">Terms of Use</a>
+            <span class="footer-sep" aria-hidden="true">&middot;</span>
+            <a href="/contact" class="text-decoration-none footer-link footer-contact-link">Contact Us</a>
         </nav>
     </div>
     <!-- Secure Image Fallback Handler -->

@@ -5,6 +5,9 @@
     [aria-expanded="true"] .collapse-chevron {
         transform: rotate(-180deg);
     }
+    #main-header {
+        z-index: 1010;
+    }
     #sidebar {
         visibility: hidden;
         pointer-events: none;
@@ -14,6 +17,35 @@
         visibility: visible;
         pointer-events: auto;
         transition: transform 0.2s ease-in-out, top 0.3s ease-in-out, height 0.3s ease-in-out, visibility 0s linear 0s;
+    }
+    #sidebar-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 1005;
+        background-color: rgba(0, 0, 0, 0.15);
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        user-select: none;
+        -webkit-user-select: none;
+        transition: opacity 0.2s ease, visibility 0s linear 0.2s;
+    }
+    #sidebar-backdrop.show {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+        transition: opacity 0.2s ease, visibility 0s linear 0s;
+    }
+    #main-content,
+    footer.footer {
+        transition: filter 0.3s ease;
+    }
+    body.sidebar-open #main-content,
+    body.sidebar-open footer.footer {
+        filter: blur(4px);
+        pointer-events: none !important;
+        user-select: none !important;
+        -webkit-user-select: none !important;
     }
 </style>
 
@@ -103,12 +135,15 @@
         </nav>
     </div>
 </header>
+<div id="sidebar-backdrop" aria-hidden="true"></div>
 
 <script nonce="<%= nonce %>">
     document.addEventListener("DOMContentLoaded", function() {
         const header = document.getElementById('main-header');
         const sidebar = document.getElementById('sidebar');
         const mainContent = document.getElementById('main-content');
+        const footer = document.querySelector('footer.footer');
+        const backdrop = document.getElementById('sidebar-backdrop');
         const toggler = document.querySelector('.navbar-toggler');
         const statsToggle = document.querySelector('[aria-controls="sidebarStatsMenu"]');
         const statsMenu = document.getElementById('sidebarStatsMenu');
@@ -120,14 +155,23 @@
             sidebar.classList.toggle('show', isOpen);
             sidebar.setAttribute('aria-hidden', String(!isOpen));
             sidebar.inert = !isOpen;
+            document.body.classList.toggle('sidebar-open', isOpen);
+            if (backdrop) {
+                backdrop.classList.toggle('show', isOpen);
+            }
             if (toggler) {
                 toggler.setAttribute('aria-expanded', String(isOpen));
                 toggler.classList.toggle('collapsed', !isOpen);
             }
-            if (mainContent) {
-                mainContent.style.transition = 'filter 0.3s ease';
-                mainContent.style.filter = isOpen ? 'blur(4px)' : 'none';
-            }
+            [mainContent, footer].forEach(el => {
+                if (!el) return;
+                el.inert = isOpen;
+                if (isOpen) {
+                    el.setAttribute('aria-hidden', 'true');
+                } else {
+                    el.removeAttribute('aria-hidden');
+                }
+            });
         }
 
         if (toggler && sidebar) {
@@ -214,7 +258,16 @@
             if (sidebar && sidebar.classList.contains('show') &&
                 !sidebar.contains(event.target) &&
                 !(toggler && toggler.contains(event.target))) {
+                event.preventDefault();
+                event.stopPropagation();
                 setSidebarOpen(false);
+            }
+        }, true);
+
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape' && sidebar && sidebar.classList.contains('show')) {
+                setSidebarOpen(false);
+                if (toggler) toggler.focus();
             }
         });
         

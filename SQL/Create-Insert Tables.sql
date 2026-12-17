@@ -288,7 +288,7 @@ WHERE NOT EXISTS (
     WHERE se.vehicle_id = v.vehicle_id 
     AND se.special_desc = special_map.special_desc
 )
-AND (special_map.rpo_code != 'PCK' OR v.model = 'CT5')
+AND (special_map.rpo_code != 'PCK' OR (v.model = 'CT5' AND v.modelYear = 2026 AND v.trim = 'V-SERIES BLACKWING' AND v.color_id = (SELECT color_id FROM Colors WHERE color_name = 'DEEP OCEAN TINTCOAT' LIMIT 1)))
 AND (special_map.rpo_code != 'WOY' OR (v.model = 'CT5' AND v.trim = 'V-SERIES BLACKWING'));
 drop table SpecialEditions;
 
@@ -328,6 +328,56 @@ WHERE vin IN ('1G1YM3D4XT5500561', '1G1YM3D4XT5500558', '1G1YM3D48T5500591', '1G
   );
 
 select * from SpecialEditions;
+
+-- Preview and remove misattributed Deep Ocean Appearance Package rows (e.g., 2024 CT5 where PCK = Premium Package, or vehicles without PCK)
+SELECT
+    v.modelYear,
+    v.model,
+    v.trim,
+    c.color_name,
+    EXISTS (
+        SELECT 1
+        FROM Options opt
+        WHERE opt.vehicle_id = v.vehicle_id
+          AND opt.option_code = 'PCK'
+    ) AS has_pck,
+    COUNT(*) AS vehicle_count
+FROM SpecialEditions se
+JOIN Vehicles v ON se.vehicle_id = v.vehicle_id
+LEFT JOIN Colors c ON v.color_id = c.color_id
+WHERE se.special_desc = 'Deep Ocean Appearance Package'
+  AND NOT (
+      v.model <=> 'CT5'
+      AND v.modelYear <=> 2026
+      AND v.trim <=> 'V-SERIES BLACKWING'
+      AND c.color_name <=> 'DEEP OCEAN TINTCOAT'
+      AND EXISTS (
+          SELECT 1
+          FROM Options opt
+          WHERE opt.vehicle_id = v.vehicle_id
+            AND opt.option_code = 'PCK'
+      )
+  )
+GROUP BY v.modelYear, v.model, v.trim, c.color_name, has_pck
+ORDER BY v.modelYear, v.model, v.trim, c.color_name;
+
+DELETE se
+FROM SpecialEditions se
+JOIN Vehicles v ON se.vehicle_id = v.vehicle_id
+LEFT JOIN Colors c ON v.color_id = c.color_id
+WHERE se.special_desc = 'Deep Ocean Appearance Package'
+  AND NOT (
+      v.model <=> 'CT5'
+      AND v.modelYear <=> 2026
+      AND v.trim <=> 'V-SERIES BLACKWING'
+      AND c.color_name <=> 'DEEP OCEAN TINTCOAT'
+      AND EXISTS (
+          SELECT 1
+          FROM Options opt
+          WHERE opt.vehicle_id = v.vehicle_id
+            AND opt.option_code = 'PCK'
+      )
+  );
 
 WITH OrderedEditions AS (
     SELECT se.vehicle_id, ROW_NUMBER() OVER (ORDER BY SUBSTRING(v.vin, -6)) AS row_num
@@ -518,6 +568,56 @@ ON DUPLICATE KEY UPDATE color_name = color_name;
 
 UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'CAYMAN' LIMIT 1) WHERE vin = '1G6D25R68TA760033';
 UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'MANHATTAN NOIR METALLIC' LIMIT 1) WHERE vin = '1G6D25R65TA760037';
+
+-- CELESTIQ exterior colors and VIN updates
+INSERT INTO Colors (color_name, rpo_code) VALUES ('CYBER YELLOW METALLIC', 'GCP') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(NULLIF(rpo_code, ''), 'N/A'), 'GCP');
+INSERT INTO Colors (color_name, rpo_code) VALUES ('MANHATTAN METALLIC', 'GCI') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(NULLIF(rpo_code, ''), 'N/A'), 'GCI');
+INSERT INTO Colors (color_name, rpo_code) VALUES ('INFRARED TINTCOAT', 'GSK') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(NULLIF(rpo_code, ''), 'N/A'), 'GSK');
+INSERT INTO Colors (color_name, rpo_code) VALUES ('CRYSTAL WHITE TRICOAT', 'G1W') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(NULLIF(rpo_code, ''), 'N/A'), 'G1W');
+INSERT INTO Colors (color_name, rpo_code) VALUES ('ARC BLUE METALLIC', 'GLD') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(NULLIF(rpo_code, ''), 'N/A'), 'GLD');
+INSERT INTO Colors (color_name, rpo_code) VALUES ('CASPIA TRICOAT', 'G9M') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(NULLIF(rpo_code, ''), 'N/A'), 'G9M');
+INSERT INTO Colors (color_name, rpo_code) VALUES ('KINGFISHER METALLIC', 'G8L') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(NULLIF(rpo_code, ''), 'N/A'), 'G8L');
+INSERT INTO Colors (color_name, rpo_code) VALUES ('SIKU TRICOAT', 'G9T') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(NULLIF(rpo_code, ''), 'N/A'), 'G9T');
+INSERT INTO Colors (color_name, rpo_code) VALUES ('GALACTIC GRAY METALLIC', 'G6M') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(NULLIF(rpo_code, ''), 'N/A'), 'G6M');
+INSERT INTO Colors (color_name, rpo_code) VALUES ('RIFT METALLIC', 'GRW') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(NULLIF(rpo_code, ''), 'N/A'), 'GRW');
+INSERT INTO Colors (color_name, rpo_code) VALUES ('LIQUID STEEL TRICOAT', 'G8T') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(NULLIF(rpo_code, ''), 'N/A'), 'G8T');
+INSERT INTO Colors (color_name, rpo_code) VALUES ('MAHOGANY METALLIC', 'G48') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(NULLIF(rpo_code, ''), 'N/A'), 'G48');
+INSERT INTO Colors (color_name, rpo_code) VALUES ('DARK MOCHA METALLIC', 'GS6') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(NULLIF(rpo_code, ''), 'N/A'), 'GS6');
+INSERT INTO Colors (color_name, rpo_code) VALUES ('EMERALD LAKE METALLIC', 'G6I') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(NULLIF(rpo_code, ''), 'N/A'), 'G6I');
+
+INSERT INTO Colors (color_name, rpo_code) VALUES ('STARGAZING METALLIC', 'N/A') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(rpo_code, ''), 'N/A');
+INSERT INTO Colors (color_name, rpo_code) VALUES ('AUTUMN METALLIC', 'N/A') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(rpo_code, ''), 'N/A');
+INSERT INTO Colors (color_name, rpo_code) VALUES ('ASPEN METALLIC', 'N/A') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(rpo_code, ''), 'N/A');
+INSERT INTO Colors (color_name, rpo_code) VALUES ('ROSEWOOD METALLIC', 'N/A') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(rpo_code, ''), 'N/A');
+INSERT INTO Colors (color_name, rpo_code) VALUES ('ZENITH METALLIC', 'N/A') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(rpo_code, ''), 'N/A');
+INSERT INTO Colors (color_name, rpo_code) VALUES ('HYDRANGEA METALLIC', 'N/A') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(rpo_code, ''), 'N/A');
+INSERT INTO Colors (color_name, rpo_code) VALUES ('SHIBORI METALLIC', 'N/A') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(rpo_code, ''), 'N/A');
+INSERT INTO Colors (color_name, rpo_code) VALUES ('BELMONT METALLIC', 'N/A') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(rpo_code, ''), 'N/A');
+INSERT INTO Colors (color_name, rpo_code) VALUES ('JINX TRICOAT', 'N/A') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(rpo_code, ''), 'N/A');
+
+UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'STARGAZING METALLIC' LIMIT 1) WHERE vin = '1G6MG5R24TU110001';
+UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'AUTUMN METALLIC' LIMIT 1) WHERE vin = '1G6MG5R26TU110002';
+UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'MAHOGANY METALLIC' LIMIT 1) WHERE vin = '1G6MG5R28TU110003';
+UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'CYBER YELLOW METALLIC' LIMIT 1) WHERE vin = '1G6MG5R2XTU110004';
+UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'MANHATTAN METALLIC' LIMIT 1) WHERE vin = '1G6MG5R21TU110005';
+UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'ASPEN METALLIC' LIMIT 1) WHERE vin = '1G6MG5R23TU110006';
+UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'INFRARED TINTCOAT' LIMIT 1) WHERE vin = '1G6MG5R25TU110007';
+UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'ROSEWOOD METALLIC' LIMIT 1) WHERE vin = '1G6MG5R27TU110008';
+UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'CRYSTAL WHITE TRICOAT' LIMIT 1) WHERE vin = '1G6MG5R2XTU120001';
+UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'ARC BLUE METALLIC' LIMIT 1) WHERE vin = '1G6MG5R21TU120002';
+UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'ZENITH METALLIC' LIMIT 1) WHERE vin = '1G6MG5R23TU120003';
+UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'DARK MOCHA METALLIC' LIMIT 1) WHERE vin = '1G6MG5R27TU120005';
+UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'HYDRANGEA METALLIC' LIMIT 1) WHERE vin = '1G6MG5R29TU120006';
+UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'CASPIA TRICOAT' LIMIT 1) WHERE vin = '1G6MG5R20TU120007';
+UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'KINGFISHER METALLIC' LIMIT 1) WHERE vin = '1G6MG5R24TU120009';
+UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'SIKU TRICOAT' LIMIT 1) WHERE vin = '1G6MG5R20TU120010';
+UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'EMERALD LAKE METALLIC' LIMIT 1) WHERE vin = '1G6MG5R24TU120012';
+UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'GALACTIC GRAY METALLIC' LIMIT 1) WHERE vin = '1G6MG5R28TU120014';
+UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'RIFT METALLIC' LIMIT 1) WHERE vin = '1G6MG5R23TU120017';
+UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'LIQUID STEEL TRICOAT' LIMIT 1) WHERE vin = '1G6MG5R25TU120018';
+UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'SHIBORI METALLIC' LIMIT 1) WHERE vin = '1G6MG5R27TU120019';
+UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'BELMONT METALLIC' LIMIT 1) WHERE vin = '1G6MG5R23TU120020';
+UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'JINX TRICOAT' LIMIT 1) WHERE vin = '1G6MG5R25TU120021';
 
 -- Set Engine RPO
 select * from Engines;

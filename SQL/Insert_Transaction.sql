@@ -155,7 +155,7 @@ BEGIN
     ) AS special_map ON opt.option_code = special_map.rpo_code
     LEFT JOIN SpecialEditions se ON se.vehicle_id = v.vehicle_id AND se.special_desc = special_map.special_desc
     WHERE se.special_id IS NULL
-    AND (special_map.rpo_code != 'PCK' OR v.model = 'CT5')
+    AND (special_map.rpo_code != 'PCK' OR (v.model = 'CT5' AND v.modelYear = 2026 AND v.trim = 'V-SERIES BLACKWING' AND v.color_id = (SELECT color_id FROM Colors WHERE color_name = 'DEEP OCEAN TINTCOAT' LIMIT 1)))
     AND (special_map.rpo_code != 'WOX' OR v.model IN ('CT5', 'ESCALADE IQ'))
     AND (special_map.rpo_code != 'WOY' OR (v.model = 'CT5' AND v.trim = 'V-SERIES BLACKWING'));
 

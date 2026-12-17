@@ -558,6 +558,12 @@
                   descText = vinDisplayColor;
               }
           }
+          if (rpoCode === 'PCK' && derivedModel === 'CT5') {
+              const vinDisplayColor = (vinExtColor && vinExtColor[vin.vin]) || vin.color_name;
+              if (Number(modelYear) === 2026 && vehicleTrim === 'V-SERIES BLACKWING' && vinDisplayColor === 'DEEP OCEAN TINTCOAT') {
+                  descText = "Deep Ocean Appearance Package";
+              }
+          }
 
           const descHTML = descText 
             ? `<div>${descText}</div>` 
@@ -597,6 +603,13 @@
         if (derivedModel === 'ESCALADE IQ' && escaladeiqRpo[rpoCode]) { element.innerHTML = `<div>${escaladeiqRpo[rpoCode]}</div>`; return; }
         if (derivedModel === 'CT4' && ct4Rpo[rpoCode]) { element.innerHTML = `<div>${ct4Rpo[rpoCode]}</div>`; return; }
         if (derivedModel === 'CT4' && vehicleTrim.startsWith('V-SERIES') && ct4vRpo[rpoCode]) { element.innerHTML = `<div>${ct4vRpo[rpoCode]}</div>`; return; }
+        if (rpoCode === 'PCK' && derivedModel === 'CT5') {
+            const vinDisplayColor = (vinExtColor && vinExtColor[vin.vin]) || vin.color_name;
+            if (Number(modelYear) === 2026 && vehicleTrim === 'V-SERIES BLACKWING' && vinDisplayColor === 'DEEP OCEAN TINTCOAT') {
+                element.innerHTML = `<div>Deep Ocean Appearance Package</div>`;
+                return;
+            }
+        }
         if (derivedModel === 'CT5' && ct5Rpo[rpoCode]) { element.innerHTML = `<div>${ct5Rpo[rpoCode]}</div>`; return; }
         if (derivedModel === 'CT5' && vehicleTrim.startsWith('V-SERIES') && ct5vRpo[rpoCode]) { element.innerHTML = `<div>${ct5vRpo[rpoCode]}</div>`; return; }
         if (derivedModel === 'HUMMER EV PICKUP' && hummerRpo[rpoCode]) { element.innerHTML = `<div>${hummerRpo[rpoCode]}</div>`; return; }

@@ -138,7 +138,7 @@
 
 <meta name="description" content="<%= customDescription %>">
 <meta name="keywords" content="GM, General Motors, build counts, vehicle statistics, Chevrolet, Cadillac, production numbers">
-<meta name="robots" content="index, follow">
+<meta name="robots" content="<%= typeof robotsMeta !== 'undefined' && robotsMeta ? robotsMeta : 'index, follow' %>">
 
 <link rel="canonical" href="https://www.gmbuildcounts.com<%= typeof canonicalPath !== 'undefined' ? canonicalPath : '' %>">
 

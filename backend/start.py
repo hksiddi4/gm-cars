@@ -22,20 +22,47 @@ myCreds = sql.Creds()
 _VEHICLE_FILTER_CACHE = {}
 _VEHICLE_FILTER_CACHE_TTL = 300
 
+_YEAR_RE = re.compile(r'^\d{4}$')
+_MONTH_RE = re.compile(r'^\d{4}-\d{2}$')
+_DAY_RE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
+
+
 def build_creation_date_cond(date_str, mode=None):
-    s = (date_str or '').strip()
+    """Return a parameterized creation_date SQL clause for valid YYYY, YYYY-MM, or YYYY-MM-DD inputs."""
+    if not isinstance(date_str, str):
+        date_str = '' if date_str is None else str(date_str)
+    s = date_str.strip()
+
+    if _YEAR_RE.match(s):
+        yr = int(s)
+        if not (1900 <= yr <= 2100):
+            return None, None
+    elif _MONTH_RE.match(s):
+        yr, mo = int(s[:4]), int(s[5:7])
+        if not (1900 <= yr <= 2100) or not (1 <= mo <= 12):
+            return None, None
+    elif _DAY_RE.match(s):
+        yr, mo, dy = int(s[:4]), int(s[5:7]), int(s[8:10])
+        if not (1900 <= yr <= 2100) or not (1 <= mo <= 12):
+            return None, None
+        last_day = calendar.monthrange(yr, mo)[1]
+        if not (1 <= dy <= last_day):
+            return None, None
+    else:
+        return None, None
+
     if mode == 'yearly' or (mode is None and len(s) == 4):
         yr = s[:4]
         return "o.creation_date >= %s AND o.creation_date <= %s", [f"{yr}-01-01", f"{yr}-12-31"]
     if mode == 'monthly' or (mode is None and len(s) == 7):
+        if len(s) < 7:
+            return None, None
         ym = s[:7]
-        try:
-            y_int, m_int = int(ym[:4]), int(ym[5:7])
-            last_day = calendar.monthrange(y_int, m_int)[1]
-        except Exception:
-            last_day = 31
+        last_day = calendar.monthrange(int(ym[:4]), int(ym[5:7]))[1]
         return "o.creation_date >= %s AND o.creation_date <= %s", [f"{ym}-01", f"{ym}-{last_day:02d}"]
-    return "o.creation_date = %s", [s[:10]]
+    if len(s) != 10:
+        return None, None
+    return "o.creation_date = %s", [s]
 
 
 STATE_NAMES = {
@@ -1201,7 +1228,7 @@ def sort_price():
     
     limit = 100
     try:
-        page = max(1, int(page))
+        page = min(max(1, int(page)), 100000)
         offset = (page - 1) * limit
     except (ValueError, TypeError):
         page = 1
@@ -1257,6 +1284,8 @@ def sort_price():
         params.append(country_map.get(country, 'USA'))
     if date:
         d_cond, d_params = build_creation_date_cond(date)
+        if d_cond is None:
+            return jsonify({'error': 'Invalid date parameter'}), 400
         conditions.append(d_cond)
         params.extend(d_params)
 
@@ -1656,8 +1685,12 @@ def calendar_activity():
     model_filter = request.args.get('model')
     category = request.args.get('category', 'daily')
     
-    if category != 'yearly' and not year:
-        return jsonify({'error': 'Year required'}), 400
+    if category != 'yearly':
+        if not year:
+            return jsonify({'error': 'Year required'}), 400
+        year_str = str(year).strip()
+        if not _YEAR_RE.match(year_str) or not (1900 <= int(year_str) <= 2100):
+            return jsonify({'error': 'Invalid year'}), 400
 
     conn = create_connection(myCreds.conString, myCreds.userName, myCreds.password, myCreds.dbName)
     if conn is None:
@@ -1676,7 +1709,7 @@ def calendar_activity():
             GROUP BY prod_date
         """
     elif category == 'monthly':
-        d_cond, d_params = build_creation_date_cond(str(year), 'yearly')
+        d_cond, d_params = build_creation_date_cond(year_str, 'yearly')
         sqlStatement = f"""
             SELECT DATE_FORMAT(o.creation_date, '%%Y-%%m') as prod_date, COUNT(o.order_id) as count
             FROM Orders o
@@ -1686,7 +1719,7 @@ def calendar_activity():
         """
         params = d_params + params
     else:
-        d_cond, d_params = build_creation_date_cond(str(year), 'yearly')
+        d_cond, d_params = build_creation_date_cond(year_str, 'yearly')
         sqlStatement = f"""
             SELECT DATE_FORMAT(o.creation_date, '%%Y-%%m-%%d') as prod_date, COUNT(o.order_id) as count
             FROM Orders o
@@ -1741,9 +1774,15 @@ def daily_stats():
         base_params = [model_year_filter]
         order_join = ""
     else:
-        date_condition, base_params = build_creation_date_cond(
-            curr_date_str, category if category in ('monthly', 'yearly') else 'daily'
-        )
+        mode = category if category in ('monthly', 'yearly') else 'daily'
+        date_condition, base_params = build_creation_date_cond(curr_date_str, mode)
+        if date_condition is None:
+            fallback_date = max_date or date.today().strftime('%Y-%m-%d')
+            date_condition, base_params = build_creation_date_cond(fallback_date, mode)
+            if date_condition is None:
+                fallback_date = date.today().strftime('%Y-%m-%d')
+                date_condition, base_params = build_creation_date_cond(fallback_date, mode)
+            curr_date_str = fallback_date
         order_join = "JOIN Orders o ON v.order_id = o.order_id"
 
     models_sql = f"""

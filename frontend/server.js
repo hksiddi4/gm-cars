@@ -132,17 +132,50 @@ const verifyTurnstile = async (token, remoteip) => {
 };
 
 // --- Discord Alerts ---
+const RATELIMIT_ALERT_COOLDOWN_MS = 15 * 60 * 1000;
+const RATELIMIT_ALERT_MAX_KEYS = 2000;
+const rateLimitAlertState = new Map();
+
+const sanitizeDiscordField = (value, maxLen = 200) => {
+    const cleaned = String(value ?? '')
+        .replace(/`/g, "'")
+        .replace(/[\r\n\t]+/g, ' ')
+        .trim()
+        .slice(0, maxLen);
+    return cleaned || 'Unknown';
+};
+
 const sendDiscordAlert = async (type, payload) => {
     const webhookUrl = process.env.DISCORD_RATELIMIT_URL;
     if (!webhookUrl) return;
 
     let content = '';
     if (type === 'ratelimit') {
-        content = `🚨 **Inhuman Search Pace Detected** 🚨\n**IP:** \`${payload.ip}\`\n**Path:** \`${payload.path}\`\n**User-Agent:** \`${payload.userAgent || 'Unknown'}\``;
+        const safeIp = sanitizeDiscordField(payload.ip, 64);
+        const safeIpKey = payload.ipKey ? sanitizeDiscordField(payload.ipKey, 64) : '';
+        const safePath = sanitizeDiscordField(payload.path, 300);
+        const safeUa = sanitizeDiscordField(payload.userAgent, 300);
+        const lines = [
+            '🚨 **Inhuman Search Pace Detected** 🚨',
+            `**IP:** \`${safeIp}\``
+        ];
+        if (safeIpKey && safeIpKey !== safeIp) {
+            lines.push(`**Subnet:** \`${safeIpKey}\``);
+        }
+        lines.push(`**Path:** \`${safePath}\``);
+        lines.push(`**User-Agent:** \`${safeUa}\``);
+        if (Number(payload.suppressed) > 0) {
+            lines.push(`**Suppressed:** ${Number(payload.suppressed)} prior blocked request(s)`);
+        }
+        content = lines.join('\n');
     } else if (type === 'image') {
         content = `⚠️ **ImageGen Blocked** ⚠️\n**VIN:** \`${payload.vin}\`\n**Model:** ${payload.model}\n**Missing:** ${payload.missing}`;
     } else if (type === 'honeypot') {
-        content = `🍯 **Honeypot Triggered** 🍯\n**IP:** \`${payload.rawIp || payload.ip}\`\n**Path:** \`${payload.method} ${payload.path}\`\n**User-Agent:** \`${payload.userAgent || 'Unknown'}\``;
+        const safeIp = sanitizeDiscordField(payload.rawIp || payload.ip, 64);
+        const safeMethod = sanitizeDiscordField(payload.method, 16);
+        const safePath = sanitizeDiscordField(payload.path, 300);
+        const safeUa = sanitizeDiscordField(payload.userAgent, 300);
+        content = `🍯 **Honeypot Triggered** 🍯\n**IP:** \`${safeIp}\`\n**Path:** \`${safeMethod} ${safePath}\`\n**User-Agent:** \`${safeUa}\``;
     }
     if (!content) return;
 
@@ -151,6 +184,41 @@ const sendDiscordAlert = async (type, payload) => {
     } catch (err) {
         console.error("Discord webhook failed:", err.message);
     }
+};
+
+const sendRateLimitDiscordAlert = (limiterName, req) => {
+    const ip = getClientIp(req);
+    const ipKey = getClientIpKey(req);
+    const bucketKey = `${limiterName}:${ipKey}`;
+    const now = Date.now();
+    const entry = rateLimitAlertState.get(bucketKey);
+
+    if (entry && now - entry.lastSent < RATELIMIT_ALERT_COOLDOWN_MS) {
+        entry.suppressed += 1;
+        return;
+    }
+
+    const suppressed = entry ? entry.suppressed : 0;
+    if (entry) {
+        rateLimitAlertState.delete(bucketKey);
+    }
+    for (const [key, state] of rateLimitAlertState) {
+        if (now - state.lastSent >= RATELIMIT_ALERT_COOLDOWN_MS) {
+            rateLimitAlertState.delete(key);
+        }
+    }
+    while (rateLimitAlertState.size >= RATELIMIT_ALERT_MAX_KEYS) {
+        rateLimitAlertState.delete(rateLimitAlertState.keys().next().value);
+    }
+    rateLimitAlertState.set(bucketKey, { lastSent: now, suppressed: 0 });
+
+    sendDiscordAlert('ratelimit', {
+        ip,
+        ipKey,
+        path: req.originalUrl,
+        userAgent: req.headers['user-agent'] || 'Unknown',
+        suppressed
+    });
 };
 const notifyHoneypotTriggered = async (payload) => {
     if (process.env.DISCORD_RATELIMIT_URL) {
@@ -237,9 +305,7 @@ const searchLimiter = rateLimit({
     legacyHeaders: false,
     keyGenerator: getClientIpKey,
     handler: (req, res) => {
-        const ip = getClientIp(req);
-        const userAgent = req.headers['user-agent'] || 'Unknown';
-        sendDiscordAlert('ratelimit', { ip, path: req.originalUrl, userAgent });
+        sendRateLimitDiscordAlert('search', req);
         renderRateLimitPage(req, res);
     }
 });
@@ -251,9 +317,7 @@ const apiLimiter = rateLimit({
     legacyHeaders: false,
     keyGenerator: getClientIpKey,
     handler: (req, res) => {
-        const ip = getClientIp(req);
-        const userAgent = req.headers['user-agent'] || 'Unknown';
-        sendDiscordAlert('ratelimit', { ip, path: req.originalUrl, userAgent });
+        sendRateLimitDiscordAlert('ai-query', req);
         res.status(429).json({
             error: 'Rate limit exceeded: Maximum 5 queries per minute allowed. Please wait a moment and try again.'
         });
@@ -790,6 +854,59 @@ app.use((req, res, next) => {
     next();
 });
 
+const VEHICLES_SINGLE_PARAMS = [
+    'year', 'body', 'trim', 'engine', 'trans', 'drivetrain',
+    'color', 'country', 'date', 'order', 'page', 'state',
+    'city', 'dealer', 'dealer_id', 'dealer_name'
+];
+const DAILY_STATS_PARAMS = ['category', 'model', 'date', 'modelYear', 'trim', 'orderType'];
+const CALENDAR_ACTIVITY_PARAMS = ['year', 'model', 'category', 'orderType'];
+const STATS_BACKEND_PARAMS = ['category', 'year', 'model', 'body', 'trim', 'engine', 'trans', 'drivetrain'];
+
+const pickFirstString = (rawVal) => {
+    if (typeof rawVal === 'string') return rawVal.trim();
+    if (Array.isArray(rawVal)) {
+        for (const item of rawVal) {
+            if (typeof item === 'string') {
+                const trimmed = item.trim();
+                if (trimmed) return trimmed;
+            }
+        }
+    }
+    return '';
+};
+
+const pickStringParams = (query, allowedKeys) => {
+    const out = {};
+    for (const key of allowedKeys) {
+        const val = pickFirstString(query?.[key]);
+        if (val) out[key] = val;
+    }
+    return out;
+};
+
+const isValidDateParam = (value) => {
+    const s = typeof value === 'string' ? value.trim() : '';
+    if (/^\d{4}$/.test(s)) {
+        const y = Number(s);
+        return y >= 1900 && y <= 2100;
+    }
+    if (/^\d{4}-\d{2}$/.test(s)) {
+        const y = Number(s.slice(0, 4));
+        const m = Number(s.slice(5, 7));
+        return y >= 1900 && y <= 2100 && m >= 1 && m <= 12;
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+        const y = Number(s.slice(0, 4));
+        const m = Number(s.slice(5, 7));
+        const d = Number(s.slice(8, 10));
+        if (y < 1900 || y > 2100 || m < 1 || m > 12) return false;
+        const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+        return d >= 1 && d <= daysInMonth;
+    }
+    return false;
+};
+
 // --- ROUTES ---
 
 // 2. Render the Contact Page
@@ -951,7 +1068,8 @@ app.post('/report-missing-image', imageReportLimiter, blockDirectApiAccess, asyn
 app.get('/maintenance', (req, res) => {
     res.render('pages/errors/maintenance', {
         pagePath: '/maintenance',
-        canonicalPath: '/maintenance'
+        canonicalPath: '/maintenance',
+        robotsMeta: 'noindex, nofollow'
     });
 });
 
@@ -972,32 +1090,25 @@ app.get('/about', async (req, res) => {
         });
     } catch (err) {
         logBackendError('About Route Error', req, err);
-        res.status(500).render('pages/errors/500', { pagePath: '/about', canonicalPath: '/about' });
+        res.status(500).render('pages/errors/500', {
+            pagePath: '/about',
+            canonicalPath: '/about',
+            robotsMeta: 'noindex, nofollow'
+        });
     }
 });
 
 app.get('/vehicles', async (req, res) => {
     const startTime = performance.now();
     try {
-        const backendParams = {};
-        for (const [k, rawVal] of Object.entries(req.query)) {
-            if (rawVal === undefined || rawVal === null || rawVal === '') continue;
-            if (k === 'model[]') continue;
-            if (Array.isArray(rawVal)) {
-                const cleaned = rawVal.map(v => String(v).trim()).filter(Boolean);
-                if (cleaned.length) backendParams[k] = cleaned;
-            } else {
-                const trimmed = String(rawVal).trim();
-                if (trimmed) backendParams[k] = trimmed;
-            }
-        }
+        const backendParams = pickStringParams(req.query, VEHICLES_SINGLE_PARAMS);
 
         const rawModels = req.query.model || req.query['model[]'];
         const selectedModels = Array.from(new Set(
             (Array.isArray(rawModels) ? rawModels : (rawModels ? [rawModels] : []))
-                .map(v => String(v).trim())
+                .map(v => typeof v === 'string' ? v.trim() : '')
                 .filter(Boolean)
-        ));
+        )).sort();
         if (selectedModels.length) {
             backendParams.model = selectedModels;
         } else {
@@ -1006,16 +1117,27 @@ app.get('/vehicles', async (req, res) => {
 
         const rawRpoList = Array.isArray(req.query.rpo) ? req.query.rpo : (req.query.rpo ? [req.query.rpo] : []);
         const selectedRPO = Array.from(new Set(
-            rawRpoList.flatMap(v => String(v).split(',')).map(s => s.trim()).filter(Boolean)
-        ));
+            rawRpoList
+                .flatMap(v => typeof v === 'string' ? v.split(',') : [])
+                .map(s => s.trim())
+                .filter(Boolean)
+        )).sort();
         if (selectedRPO.length) {
             backendParams.rpo = selectedRPO.join(',');
         } else {
             delete backendParams.rpo;
         }
 
-        const limit = Math.min(parseInt(backendParams.limit, 10) || 100, 250);
-        const page = Math.max(1, parseInt(backendParams.page, 10) || 1);
+        if (backendParams.date && !isValidDateParam(backendParams.date)) {
+            return res.status(400).render('pages/errors/400', {
+                pagePath: '/vehicles',
+                canonicalPath: '/vehicles',
+                robotsMeta: 'noindex, nofollow'
+            });
+        }
+
+        const limit = 100;
+        const page = Math.min(Math.max(1, parseInt(backendParams.page, 10) || 1), 100000);
         if (page > 1) {
             backendParams.page = page;
         } else {
@@ -1023,7 +1145,8 @@ app.get('/vehicles', async (req, res) => {
         }
 
         const canonicalParams = new URLSearchParams();
-        for (const [k, v] of Object.entries(backendParams)) {
+        for (const k of Object.keys(backendParams).sort()) {
+            const v = backendParams[k];
             if (Array.isArray(v)) v.forEach(item => canonicalParams.append(k, item));
             else canonicalParams.set(k, String(v));
         }
@@ -1033,6 +1156,7 @@ app.get('/vehicles', async (req, res) => {
         // Axios 'params' automatically converts backendParams into a URL string
         const response = await axiosInstance.get(`${baseURL}/vehicles`, { params: backendParams });
         const data = response.data;
+        const resolvedLimit = Number(data.limit) || limit;
 
         // Clean up MSRP formatting
         const vehicle_data = Array.isArray(data.data) ? data.data : [];
@@ -1050,9 +1174,9 @@ app.get('/vehicles', async (req, res) => {
             country: data.country,
             models: data.model,
             currentPage: page,
-            totalPages: Math.ceil(data.total / limit),
+            totalPages: Math.ceil(data.total / resolvedLimit),
             totalItems: data.total,
-            limit: limit,
+            limit: resolvedLimit,
             elapsedTime: ((performance.now() - startTime) / 1000).toFixed(2),
             elapsedMs: (performance.now() - startTime).toFixed(2),
             selectedYear: backendParams.year,
@@ -1073,20 +1197,36 @@ app.get('/vehicles', async (req, res) => {
             selectedDealerId: backendParams.dealer_id || '',
             selectedDealerName: backendParams.dealer_name || '',
             pagePath: '/vehicles',
-            canonicalPath
+            canonicalPath,
+            robotsMeta: canonicalQs ? 'noindex, follow' : 'index, follow'
         });
     } catch (error) {
         logBackendError('Vehicles Route Error', req, error);
-        res.status(500).render('pages/errors/500', { pagePath: '/vehicles', canonicalPath: req.originalUrl });
+        if (error.response?.status === 400) {
+            return res.status(400).render('pages/errors/400', {
+                pagePath: '/vehicles',
+                canonicalPath: '/vehicles',
+                robotsMeta: 'noindex, nofollow'
+            });
+        }
+        res.status(500).render('pages/errors/500', {
+            pagePath: '/vehicles',
+            canonicalPath: '/vehicles',
+            robotsMeta: 'noindex, nofollow'
+        });
     }
 });
 
 app.get('/search', searchLimiter, async (req, res) => {
     // 1. Unique variable for the incoming query string
-    const vinQuery = req.query.vin?.trim();
+    const vinQuery = pickFirstString(req.query.vin).toUpperCase();
     
-    if (!vinQuery || vinQuery.length !== 17) {
-        return res.status(400).render('pages/errors/400', { pagePath: '/search', canonicalPath: '/search' });
+    if (!/^[A-Z0-9]{17}$/.test(vinQuery)) {
+        return res.status(400).render('pages/errors/400', {
+            pagePath: '/search',
+            canonicalPath: '/search',
+            robotsMeta: 'noindex, nofollow'
+        });
     }
 
     try {
@@ -1095,7 +1235,11 @@ app.get('/search', searchLimiter, async (req, res) => {
         const vin_data = response.data;
 
         if (!vin_data || vin_data.length === 0) {
-            return res.status(400).render('pages/errors/400', { pagePath: '/search', canonicalPath: '/search' });
+            return res.status(400).render('pages/errors/400', {
+                pagePath: '/search',
+                canonicalPath: '/search',
+                robotsMeta: 'noindex, nofollow'
+            });
         }
 
         // 2. Unique variable for the data object
@@ -1146,7 +1290,8 @@ app.get('/search', searchLimiter, async (req, res) => {
             vinIntColor: modules.vinIntColor,
             vinExtColor: modules.vinExtColor,
             pagePath: '/search',
-            canonicalPath: `/search?vin=${vinQuery}`
+            canonicalPath: `/search?vin=${vinQuery}`,
+            robotsMeta: 'noindex, nofollow'
         });
     } catch (error) {
         // Output the VIN and only the error message to keep the logs clean
@@ -1154,13 +1299,19 @@ app.get('/search', searchLimiter, async (req, res) => {
         if (error.response?.status === 429 || error.status === 429) {
             return renderRateLimitPage(req, res);
         }
-        res.status(400).render('pages/errors/400', { pagePath: '/search', canonicalPath: '/search' });
+        res.status(400).render('pages/errors/400', {
+            pagePath: '/search',
+            canonicalPath: '/search',
+            robotsMeta: 'noindex, nofollow'
+        });
     }
 });
 
 app.get('/calendar-activity', blockDirectApiAccess, async (req, res) => {
     try {
-        const response = await axiosInstance.get(`${baseURL}/calendar-activity`, { params: req.query });
+        const response = await axiosInstance.get(`${baseURL}/calendar-activity`, {
+            params: pickStringParams(req.query, CALENDAR_ACTIVITY_PARAMS)
+        });
         res.set('Cache-Control', 'private, max-age=300');
         res.json(response.data);
     } catch (error) {
@@ -1171,7 +1322,9 @@ app.get('/calendar-activity', blockDirectApiAccess, async (req, res) => {
 
 app.get('/daily-stats', blockDirectApiAccess, async (req, res) => {
     try {
-        const response = await axiosInstance.get(`${baseURL}/daily-stats`, { params: req.query });
+        const response = await axiosInstance.get(`${baseURL}/daily-stats`, {
+            params: pickStringParams(req.query, DAILY_STATS_PARAMS)
+        });
         res.set('Cache-Control', 'private, max-age=300');
         res.json(response.data);
     } catch (error) {
@@ -1193,13 +1346,14 @@ app.get('/model-bounds', blockDirectApiAccess, async (req, res) => {
 
 app.get('/stats', async (req, res) => {
     try {
-        const category = req.query.category || 'daily';
+        const category = pickFirstString(req.query.category) || 'daily';
         const isDashboard = ['daily', 'monthly', 'yearly'].includes(category);
 
         if (isDashboard) {
             // Fetch Dashboard Data (Daily/Monthly/Yearly)
+            const dailyStatsParams = pickStringParams(req.query, DAILY_STATS_PARAMS);
             const [statsResponse, wheelsResponse] = await Promise.all([
-                axiosInstance.get(`${baseURL}/daily-stats`, { params: req.query }),
+                axiosInstance.get(`${baseURL}/daily-stats`, { params: dailyStatsParams }),
                 axiosInstance.get(`${baseURL}/wheels`)
             ]);
             
@@ -1207,10 +1361,10 @@ app.get('/stats', async (req, res) => {
                 category: category,
                 stats: statsResponse.data,
                 all_models: wheelsResponse.data.model,
-                selectedModel: req.query.model || '',
-                selectedTrim: req.query.trim || '',
-                selectedModelYear: req.query.modelYear || '', // NEW: Capture selected MY
-                selectedOrderType: req.query.orderType || 'all',
+                selectedModel: pickFirstString(req.query.model),
+                selectedTrim: pickFirstString(req.query.trim),
+                selectedModelYear: pickFirstString(req.query.modelYear), // NEW: Capture selected MY
+                selectedOrderType: pickFirstString(req.query.orderType) || 'all',
                 available_model_years: statsResponse.data.available_model_years || [], // NEW: Pass down the list
                 intColor: modules.intColor,
                 pagePath: '/stats',
@@ -1218,13 +1372,21 @@ app.get('/stats', async (req, res) => {
             });
         } else {
             // Fetch Rankings/Trends Data (Color/Engine/Production)
-            const queryParams = { ...req.query };
+            const queryParams = pickStringParams(req.query, STATS_BACKEND_PARAMS);
             if (category === 'interior') queryParams.interiorRPOs = Object.keys(modules.intColor).join(',');
             const response = await axiosInstance.get(`${baseURL}/stats`, { params: queryParams });
             const data = response.data;
             
             const stats_data = Array.isArray(data.stats_data) ? data.stats_data : [];
             stats_data.forEach(item => item.total_count = formatCurrency(item.total_count));
+
+            const canonicalSource = pickStringParams(req.query, [...STATS_BACKEND_PARAMS, 'state', 'city']);
+            const statsCanonicalParams = new URLSearchParams();
+            for (const k of Object.keys(canonicalSource).sort()) {
+                statsCanonicalParams.set(k, canonicalSource[k]);
+            }
+            const statsCanonicalQs = statsCanonicalParams.toString();
+            const statsCanonicalPath = statsCanonicalQs ? `/stats?${statsCanonicalQs}` : '/stats';
 
             res.render('pages/stats', {
                 category: data.category || category,
@@ -1238,23 +1400,28 @@ app.get('/stats', async (req, res) => {
                 engine_list: data.engine || [],
                 trans_list: data.trans || [],
                 drivetrain_list: data.drivetrain || [],
-                selectedYear: req.query.year || '',
-                selectedModel: req.query.model || '',
-                selectedBody: req.query.body || '',
-                selectedTrim: req.query.trim || '',
-                selectedEngine: req.query.engine || '',
-                selectedTrans: req.query.trans || '',
-                selectedDrivetrain: req.query.drivetrain || '',
-                selectedState: req.query.state || '',
-                selectedCity: req.query.city || '',
+                selectedYear: pickFirstString(req.query.year),
+                selectedModel: pickFirstString(req.query.model),
+                selectedBody: pickFirstString(req.query.body),
+                selectedTrim: pickFirstString(req.query.trim),
+                selectedEngine: pickFirstString(req.query.engine),
+                selectedTrans: pickFirstString(req.query.trans),
+                selectedDrivetrain: pickFirstString(req.query.drivetrain),
+                selectedState: pickFirstString(req.query.state),
+                selectedCity: pickFirstString(req.query.city),
                 intColor: modules.intColor,
                 pagePath: '/stats',
-                canonicalPath: req.originalUrl
+                canonicalPath: statsCanonicalPath
             });
         }
     } catch (error) {
         logBackendError('Error in /stats', req, error);
-        res.status(500).render('pages/errors/500', { error: 'Internal Server Error', pagePath: '/stats', canonicalPath: req.originalUrl });
+        res.status(500).render('pages/errors/500', {
+            error: 'Internal Server Error',
+            pagePath: '/stats',
+            canonicalPath: '/stats',
+            robotsMeta: 'noindex, nofollow'
+        });
     }
 });
 
@@ -1272,14 +1439,23 @@ app.get('/wheels', async (req, res) => {
         });
     } catch (error) {
         logBackendError('Error in /wheels', req, error);
-        res.status(500).render('pages/errors/500', { error: 'Internal Server Error' });
+        res.status(500).render('pages/errors/500', {
+            error: 'Internal Server Error',
+            pagePath: '/wheels',
+            canonicalPath: '/wheels',
+            robotsMeta: 'noindex, nofollow'
+        });
     }
 });
 
-app.get('/query', authLimiter, requireAdmin, (req, res) => {
+app.get('/query', (req, res, next) => {
+    res.set('X-Robots-Tag', 'noindex, nofollow');
+    next();
+}, authLimiter, requireAdmin, (req, res) => {
     res.render('pages/query', {
         canonicalPath: '/query',
         pagePath: '/query',
+        robotsMeta: 'noindex, nofollow',
         colorMap: modules.colorMap || {},
         vinExtColor: modules.vinExtColor || {},
         turnstileVerified: isTurnstileQueryVerified(req)
@@ -1372,7 +1548,8 @@ app.post('/ai-query', apiLimiter, requireAdmin, blockDirectApiAccess, async (req
 app.use((req, res) => {
     res.status(404).render('pages/errors/404', {
         pagePath: '/404',
-        canonicalPath: req.originalUrl
+        canonicalPath: req.path || '/404',
+        robotsMeta: 'noindex, nofollow'
     });
 });
 
@@ -1384,7 +1561,8 @@ app.use((err, req, res, next) => {
     res.status(500).render('pages/errors/500', {
         error: 'Internal Server Error',
         pagePath: '/500',
-        canonicalPath: req.originalUrl
+        canonicalPath: req.path || '/500',
+        robotsMeta: 'noindex, nofollow'
     });
 });
 

@@ -81,6 +81,11 @@
                     cell.appendChild(overlay);
                 }
                 overlay.setAttribute('href', safeHref);
+                if (/^\/(search(\/|\?|$)|vehicles\?)/.test(safeHref)) {
+                    overlay.setAttribute('rel', 'nofollow');
+                } else {
+                    overlay.removeAttribute('rel');
+                }
                 if (options.spaDrill) {
                     overlay.setAttribute('data-spa-drill', 'true');
                 } else {

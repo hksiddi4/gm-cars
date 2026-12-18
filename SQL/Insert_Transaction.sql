@@ -157,7 +157,29 @@ BEGIN
     WHERE se.special_id IS NULL
     AND (special_map.rpo_code != 'PCK' OR (v.model = 'CT5' AND v.modelYear = 2026 AND v.trim = 'V-SERIES BLACKWING' AND v.color_id = (SELECT color_id FROM Colors WHERE color_name = 'DEEP OCEAN TINTCOAT' LIMIT 1)))
     AND (special_map.rpo_code != 'WOX' OR v.model IN ('CT5', 'ESCALADE IQ'))
-    AND (special_map.rpo_code != 'WOY' OR (v.model = 'CT5' AND v.trim = 'V-SERIES BLACKWING'));
+    AND (special_map.rpo_code != 'WOY' OR (v.model = 'CT5' AND v.trim = 'V-SERIES BLACKWING'))
+    AND (
+        special_map.rpo_code NOT IN ('WOX', 'V8V')
+        OR NOT (
+            v.model <=> 'CT5'
+            AND v.trim <=> 'V-SERIES BLACKWING'
+            AND EXISTS (
+                SELECT 1
+                FROM Options opt_woy
+                WHERE opt_woy.vehicle_id = v.vehicle_id
+                  AND opt_woy.option_code = 'WOY'
+            )
+        )
+    );
+
+    -- Remove bundled Curated by Cadillac / Precision Package tags from CT5-V Blackwing F1 Collector Series builds
+    DELETE se
+    FROM SpecialEditions se
+    JOIN Vehicles v ON v.vehicle_id = se.vehicle_id
+    JOIN Options opt_woy ON opt_woy.vehicle_id = v.vehicle_id AND opt_woy.option_code = 'WOY'
+    WHERE v.model <=> 'CT5'
+      AND v.trim <=> 'V-SERIES BLACKWING'
+      AND se.special_desc IN ('Curated by Cadillac', 'Precision Package');
 
     COMMIT;
 END //

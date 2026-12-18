@@ -1375,6 +1375,14 @@ def sort_price():
             if rpo_code in rpo_conditions:
                 conditions.extend(rpo_conditions[rpo_code])
 
+        rpo_upper = {code.upper() for code in rpo_list}
+        if ("WOX" in rpo_upper or "V8V" in rpo_upper) and "WOY" not in rpo_upper:
+            conditions.append(
+                "(NOT (v.model <=> 'CT5' AND v.trim <=> 'V-SERIES BLACKWING') "
+                "OR NOT EXISTS (SELECT 1 FROM Options opt_woy "
+                "WHERE opt_woy.vehicle_id = v.vehicle_id AND opt_woy.option_code = 'WOY'))"
+            )
+
         substitution_map = {
             'ZL4B': 'Z4B',
             'ZLZ4': 'ZLZ',

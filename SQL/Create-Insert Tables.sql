@@ -289,7 +289,21 @@ WHERE NOT EXISTS (
     AND se.special_desc = special_map.special_desc
 )
 AND (special_map.rpo_code != 'PCK' OR (v.model = 'CT5' AND v.modelYear = 2026 AND v.trim = 'V-SERIES BLACKWING' AND v.color_id = (SELECT color_id FROM Colors WHERE color_name = 'DEEP OCEAN TINTCOAT' LIMIT 1)))
-AND (special_map.rpo_code != 'WOY' OR (v.model = 'CT5' AND v.trim = 'V-SERIES BLACKWING'));
+AND (special_map.rpo_code != 'WOX' OR v.model IN ('CT5', 'ESCALADE IQ'))
+AND (special_map.rpo_code != 'WOY' OR (v.model = 'CT5' AND v.trim = 'V-SERIES BLACKWING'))
+AND (
+    special_map.rpo_code NOT IN ('WOX', 'V8V')
+    OR NOT (
+        v.model <=> 'CT5'
+        AND v.trim <=> 'V-SERIES BLACKWING'
+        AND EXISTS (
+            SELECT 1
+            FROM Options opt_woy
+            WHERE opt_woy.vehicle_id = v.vehicle_id
+              AND opt_woy.option_code = 'WOY'
+        )
+    )
+);
 drop table SpecialEditions;
 
 -- Add ZLZ dual-meaning special edition logic
@@ -378,6 +392,35 @@ WHERE se.special_desc = 'Deep Ocean Appearance Package'
             AND opt.option_code = 'PCK'
       )
   );
+
+-- Preview and remove Curated by Cadillac / Precision Package rows from CT5-V Blackwing F1 Collector Series (WOY) builds
+SELECT
+    v.modelYear,
+    v.model,
+    v.trim,
+    se.special_desc,
+    COUNT(*) AS vehicle_count
+FROM SpecialEditions se
+JOIN Vehicles v ON se.vehicle_id = v.vehicle_id
+WHERE se.special_desc IN ('Curated by Cadillac', 'Precision Package')
+  AND v.model <=> 'CT5'
+  AND v.trim <=> 'V-SERIES BLACKWING'
+  AND EXISTS (
+      SELECT 1
+      FROM Options opt_woy
+      WHERE opt_woy.vehicle_id = v.vehicle_id
+        AND opt_woy.option_code = 'WOY'
+  )
+GROUP BY v.modelYear, v.model, v.trim, se.special_desc
+ORDER BY v.modelYear, v.model, v.trim, se.special_desc;
+
+DELETE se
+FROM SpecialEditions se
+JOIN Vehicles v ON se.vehicle_id = v.vehicle_id
+JOIN Options opt_woy ON opt_woy.vehicle_id = v.vehicle_id AND opt_woy.option_code = 'WOY'
+WHERE v.model <=> 'CT5'
+  AND v.trim <=> 'V-SERIES BLACKWING'
+  AND se.special_desc IN ('Curated by Cadillac', 'Precision Package');
 
 WITH OrderedEditions AS (
     SELECT se.vehicle_id, ROW_NUMBER() OVER (ORDER BY SUBSTRING(v.vin, -6)) AS row_num

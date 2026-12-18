@@ -662,6 +662,20 @@ UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = '
 UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'BELMONT METALLIC' LIMIT 1) WHERE vin = '1G6MG5R23TU120020';
 UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'JINX TRICOAT' LIMIT 1) WHERE vin = '1G6MG5R25TU120021';
 
+-- Curated by Cadillac CT5 exterior colors and VIN updates (2026-12-17)
+INSERT INTO Colors (color_name, rpo_code) VALUES ('KINGFISHER METALLIC', 'G8L') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(NULLIF(rpo_code, ''), 'N/A'), 'G8L');
+INSERT INTO Colors (color_name, rpo_code) VALUES ('BELMONT METALLIC', 'N/A') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(rpo_code, ''), 'N/A');
+INSERT INTO Colors (color_name, rpo_code) VALUES ('MOONGLOW FROST', 'N/A') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(rpo_code, ''), 'N/A');
+INSERT INTO Colors (color_name, rpo_code) VALUES ('WICKED METALLIC', 'N/A') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(rpo_code, ''), 'N/A');
+INSERT INTO Colors (color_name, rpo_code) VALUES ('DEEP NOIR METALLIC', 'N/A') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(rpo_code, ''), 'N/A');
+
+UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'KINGFISHER METALLIC' LIMIT 1) WHERE vin = '1G6D25R60TA760043';
+UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'BELMONT METALLIC' LIMIT 1) WHERE vin = '1G6D25R63TA760036';
+UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'MOONGLOW FROST' LIMIT 1) WHERE vin = '1G6D25R64TA760028';
+UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'WICKED METALLIC' LIMIT 1) WHERE vin = '1G6D35R63TA710038';
+UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'DEEP NOIR METALLIC' LIMIT 1) WHERE vin = '1G6D25R62TA760044';
+UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'WICKED METALLIC' LIMIT 1) WHERE vin = '1G6D25R68TA760047';
+
 -- Set Engine RPO
 select * from Engines;
 update Engines SET engine_rpo = "LS6" WHERE engine_id = 24;

@@ -1416,12 +1416,12 @@ def sort_price():
     else:
         rpo_clause = ""
 
-    if any(code in ["ZL4B", "X56", "PEH"] for code in rpo_list) and order not in ["ASC", "DESC"]:
-        order_clause = "ORDER BY SUBSTRING(v.vin, -6)"
-    elif order in ["ASC", "DESC"]:
+    if order in ["ASC", "DESC"]:
         order_clause = f"ORDER BY v.msrp {'ASC' if order == 'ASC' else 'DESC'}"
     elif order in ["vinASC", "vinDESC"]:
         order_clause = f"ORDER BY SUBSTRING(v.vin, -6) {'DESC' if order == 'vinDESC' else 'ASC'}, v.modelYear ASC"
+    elif any(code.upper() in ["ZL4B", "X56", "PEH", "WOY"] for code in rpo_list):
+        order_clause = "ORDER BY SUBSTRING(v.vin, -6)"
     else:
         order_clause = "ORDER BY v.vehicle_id DESC"
 

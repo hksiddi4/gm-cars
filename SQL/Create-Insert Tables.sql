@@ -675,6 +675,7 @@ UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = '
 UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'WICKED METALLIC' LIMIT 1) WHERE vin = '1G6D35R63TA710038';
 UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'DEEP NOIR METALLIC' LIMIT 1) WHERE vin = '1G6D25R62TA760044';
 UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'WICKED METALLIC' LIMIT 1) WHERE vin = '1G6D25R68TA760047';
+UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'WICKED METALLIC' LIMIT 1) WHERE vin = '1G6D25R66TA760001';
 
 -- Set Engine RPO
 select * from Engines;

@@ -1333,17 +1333,6 @@ app.get('/daily-stats', blockDirectApiAccess, async (req, res) => {
     }
 });
 
-app.get('/model-bounds', blockDirectApiAccess, async (req, res) => {
-    try {
-        const response = await axiosInstance.get(`${baseURL}/model-bounds`, { params: req.query });
-        res.set('Cache-Control', 'private, max-age=300');
-        res.json(response.data);
-    } catch (error) {
-        logBackendError('Model Bounds API Error', req, error);
-        res.status(500).json({ error: 'Failed to fetch bounds' });
-    }
-});
-
 app.get('/stats', async (req, res) => {
     try {
         const category = pickFirstString(req.query.category) || 'daily';

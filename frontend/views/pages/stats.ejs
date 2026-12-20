@@ -1812,18 +1812,31 @@
             let annualFetchController = null;
 
             async function fetchModelBounds(model) {
+                const yearlyCacheKey = `yearly-${model || ''}`;
                 try {
-                    const url = model ? `/model-bounds?model=${encodeURIComponent(model)}` : `/model-bounds`;
-                    const res = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
-                    const data = await res.json();
-                    if (data.active_years && data.active_years.length > 0) activeYearsList = data.active_years;
-                    else {
+                    let data = annualActivityCache[yearlyCacheKey];
+                    if (!data) {
+                        const url = model
+                            ? `/calendar-activity?category=yearly&model=${encodeURIComponent(model)}`
+                            : `/calendar-activity?category=yearly`;
+                        const res = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                        data = await res.json();
+                        annualActivityCache[yearlyCacheKey] = data;
+                    }
+                    const activeYears = Object.entries(data || {})
+                        .filter(([yr, count]) => /^\d{4}$/.test(yr) && Number(count) > 0)
+                        .map(([yr]) => Number(yr))
+                        .sort((a, b) => a - b);
+                    if (activeYears.length > 0) {
+                        activeYearsList = activeYears;
+                    } else {
                         activeYearsList = [];
-                        for(let y = minYearRange; y <= maxYearRange; y++) activeYearsList.push(y);
+                        for (let y = minYearRange; y <= maxYearRange; y++) activeYearsList.push(y);
                     }
                 } catch(e) {
                     activeYearsList = [];
-                    for(let y = minYearRange; y <= maxYearRange; y++) activeYearsList.push(y);
+                    for (let y = minYearRange; y <= maxYearRange; y++) activeYearsList.push(y);
                 }
             }
 
@@ -1915,7 +1928,10 @@
                     }, 10);
                 }
 
-                const cacheKey = `${currentAnnualYear}-${matrixSelectedModel}-<%= activeCategory %>`;
+                const currentCategory = "<%= activeCategory %>";
+                const cacheKey = currentCategory === 'yearly'
+                    ? `yearly-${matrixSelectedModel || ''}`
+                    : `${currentAnnualYear}-${matrixSelectedModel || ''}-${currentCategory}`;
                 let activityMap = {};
 
                 if (annualActivityCache[cacheKey]) {
@@ -1926,13 +1942,16 @@
                     annualFetchController = new AbortController();
 
                     try {
-                        let url = `/calendar-activity?year=${currentAnnualYear}&category=<%= activeCategory %>`;
+                        let url = currentCategory === 'yearly'
+                            ? `/calendar-activity?category=yearly`
+                            : `/calendar-activity?year=${currentAnnualYear}&category=${currentCategory}`;
                         if (matrixSelectedModel) url += `&model=${encodeURIComponent(matrixSelectedModel)}`;
 
                         const res = await fetch(url, { 
                             signal: annualFetchController.signal,
                             headers: { 'X-Requested-With': 'XMLHttpRequest' }
                         });
+                        if (!res.ok) throw new Error(`HTTP ${res.status}`);
                         activityMap = await res.json();
                         annualActivityCache[cacheKey] = activityMap;
                         buildAnnualGrid(activityMap, isInitialOpen, isModelChange);

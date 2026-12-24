@@ -243,6 +243,7 @@ SPECIAL_EDITION_PATTERNS = [
     (r"\bprecision\s+package\b", "Precision Package", None),
     (r"\bdeep\s+ocean\s+appearance(?:\s+package)?\b", "Deep Ocean Appearance", None),
     (r"\bomega\s+edition\b", "Omega Edition", None),
+    (r"\bcarbon\s+fiber\s+edition(?:\s+package)?\b", "Carbon Fiber Edition", None),
     (r"\bextreme\s+off[\s-]*road(?:\s+package)?\b", "Extreme Off-Road", None),
     (r"\bpre[\s-]*production(?:\s+vehicle)?\b", "Pre-Production Vehicle", None),
     (r"\bshow\s+vehicle\b", "Show Vehicle", None),
@@ -1369,6 +1370,7 @@ def sort_price():
             "WOY": ["v.model = 'CT5'", "v.trim = 'V-SERIES BLACKWING'", "v.transmission_id = (SELECT transmission_id FROM Transmissions WHERE transmission_type = 'M6' LIMIT 1)", "v.color_id = (SELECT color_id FROM Colors WHERE color_name = 'MIDNIGHT STONE FROST' LIMIT 1)"],
             "Z6X": ["v.model IN ('HUMMER EV SUV', 'HUMMER EV PICKUP')"],
             "WFP": ["v.modelYear = '2024'", "v.model = 'HUMMER EV SUV'", "v.trim = '3X'", "v.color_id = (SELECT color_id FROM Colors WHERE color_name = 'NEPTUNE BLUE MATTE' LIMIT 1)"],
+            "WFP1": ["v.modelYear = '2026'", "v.model IN ('HUMMER EV SUV', 'HUMMER EV PICKUP')", "v.trim = '3X'", "v.color_id = (SELECT color_id FROM Colors WHERE color_name = 'MAGNUS GRAY MATTE' LIMIT 1)"],
         }
 
         for rpo_code in rpo_list:
@@ -1388,6 +1390,7 @@ def sort_price():
             'ZLZ4': 'ZLZ',
             'ZLZ5': 'ZLZ',
             'PCK1': 'PCK',
+            'WFP1': 'WFP',
             "I26": "R7V",
         }
 

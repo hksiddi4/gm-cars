@@ -143,6 +143,7 @@ BEGIN
 		UNION ALL SELECT 'ZTK', 'ZTK Track Performance Package'
 		UNION ALL SELECT 'Z6X', 'Extreme Off-Road Package'
 		UNION ALL SELECT 'WFP', 'Omega Edition'
+		UNION ALL SELECT 'WFP', 'Carbon Fiber Edition'
 		UNION ALL SELECT 'WOX', 'Curated by Cadillac'
 		UNION ALL SELECT 'WOY', 'F1® Collector Series'
 		UNION ALL SELECT 'ZRA', 'Quail Silver Limited Edition'
@@ -156,6 +157,8 @@ BEGIN
     LEFT JOIN SpecialEditions se ON se.vehicle_id = v.vehicle_id AND se.special_desc = special_map.special_desc
     WHERE se.special_id IS NULL
     AND (special_map.rpo_code != 'PCK' OR (v.model = 'CT5' AND v.modelYear = 2026 AND v.trim = 'V-SERIES BLACKWING' AND v.color_id = (SELECT color_id FROM Colors WHERE color_name = 'DEEP OCEAN TINTCOAT' LIMIT 1)))
+    AND (special_map.special_desc != 'Omega Edition' OR (v.modelYear = 2024 AND v.model = 'HUMMER EV SUV' AND v.trim = '3X' AND v.color_id = (SELECT color_id FROM Colors WHERE color_name = 'NEPTUNE BLUE MATTE' LIMIT 1)))
+    AND (special_map.special_desc != 'Carbon Fiber Edition' OR (v.modelYear = 2026 AND v.model IN ('HUMMER EV SUV', 'HUMMER EV PICKUP') AND v.trim = '3X' AND v.color_id = (SELECT color_id FROM Colors WHERE color_name = 'MAGNUS GRAY MATTE' LIMIT 1)))
     AND (special_map.rpo_code != 'WOX' OR v.model IN ('CT5', 'ESCALADE IQ'))
     AND (special_map.rpo_code != 'WOY' OR (v.model = 'CT5' AND v.trim = 'V-SERIES BLACKWING'))
     AND (

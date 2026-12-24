@@ -1265,20 +1265,31 @@ app.get('/search', searchLimiter, async (req, res) => {
             formattedModel = 'CT4-CT5';
         } else if (formattedModel.startsWith('CORVETTE')) {
             formattedModel = 'CORVETTE';
+        } else if (formattedModel.startsWith('HUMMER EV')) {
+            formattedModel = 'HUMMER EV';
         }
 
-        const baseStickerDir = path.resolve(__dirname, 'public', 'window-stickers', `${formattedModel}_${vehicle.modelYear}`);
-        const absoluteStickerPath = path.resolve(baseStickerDir, `${vehicle.vin}.pdf`);
-        const relativeStickerPath = path.relative(baseStickerDir, absoluteStickerPath);
+        const stickerFolders = Array.from(new Set([
+            `${formattedModel}_${vehicle.modelYear}`,
+            `${vehicle.model}_${vehicle.modelYear}`
+        ]));
 
         let hasSticker = false;
-        if (!relativeStickerPath.startsWith('..') && !path.isAbsolute(relativeStickerPath)) {
-            try {
-                await fs.promises.access(absoluteStickerPath);
-                hasSticker = true;
-            } catch (err) {}
+        let resolvedStickerFolder = stickerFolders[0];
+        for (const folder of stickerFolders) {
+            const baseStickerDir = path.resolve(__dirname, 'public', 'window-stickers', folder);
+            const absoluteStickerPath = path.resolve(baseStickerDir, `${vehicle.vin}.pdf`);
+            const relativeStickerPath = path.relative(baseStickerDir, absoluteStickerPath);
+            if (!relativeStickerPath.startsWith('..') && !path.isAbsolute(relativeStickerPath)) {
+                try {
+                    await fs.promises.access(absoluteStickerPath);
+                    hasSticker = true;
+                    resolvedStickerFolder = folder;
+                    break;
+                } catch (err) {}
+            }
         }
-        const stickerPath = `/window-stickers/${formattedModel}_${vehicle.modelYear}/${vehicle.vin}.pdf`; 
+        const stickerPath = `/window-stickers/${resolvedStickerFolder}/${vehicle.vin}.pdf`; 
 
         res.render('pages/search', {
             vin_data,

@@ -4,15 +4,6 @@
   <%- include('../partials/head'); %>
   <% 
     const vin = vin_data[0]; 
-    let formattedModel = vin.model;
-
-    if (formattedModel === 'CT4' || formattedModel === 'CT5') {
-        formattedModel = 'CT4-CT5';
-    } else if (formattedModel.startsWith('CORVETTE')) {
-        formattedModel = 'CORVETTE';
-    }
-
-    const stickerPath = `/window-stickers/${formattedModel}_${vin.modelYear}/${vin.vin}.pdf`;
   %>
   <title>
     <%= (vin.modelYear ? "'" + vin.modelYear.toString().slice(-2) : 'N/A') %>
@@ -280,7 +271,8 @@
                 sortedRpoCodes.forEach(function(rpo) { 
                 %>
                   <% if (rpo) { %>
-                    <tr style="cursor: pointer;" data-url="/vehicles?rpo=<%= rpo %>">
+                    <% const rpoFilterCode = (rpo === 'WFP' && vin.model && vin.model.toUpperCase().startsWith('HUMMER EV') && Number(vin.modelYear) === 2026) ? 'WFP1' : rpo; %>
+                    <tr style="cursor: pointer;" data-url="/vehicles?rpo=<%= rpoFilterCode %>">
                       <td class="<%= rpo.includes('OAR') ? 'highlight' : '' %> <%= rpo.includes('R7V') ? 'text-highlight' : '' %>"><%= rpo %></td>
                       <td class="rpo-description" data-code="<%= rpo %>" style="text-align: left;"></td>
                     </tr>
@@ -514,7 +506,8 @@
           container.appendChild(cardWrapper);
 
           const cardLink = document.createElement('a');
-          cardLink.href = `/vehicles?model=${encodeURIComponent(vin.model)}&rpo=${encodeURIComponent(rpoCode)}`;
+          const cardRpoParam = (rpoCode === 'WFP' && modelUpper.startsWith('HUMMER EV') && Number(modelYear) === 2026) ? 'WFP1' : rpoCode;
+          cardLink.href = `/vehicles?model=${encodeURIComponent(vin.model)}&rpo=${encodeURIComponent(cardRpoParam)}`;
           cardLink.className = 'rpo-card-link';
 
           const card = document.createElement('div');
@@ -562,6 +555,13 @@
               const vinDisplayColor = (vinExtColor && vinExtColor[vin.vin]) || vin.color_name;
               if (Number(modelYear) === 2026 && vehicleTrim === 'V-SERIES BLACKWING' && vinDisplayColor === 'DEEP OCEAN TINTCOAT') {
                   descText = "Deep Ocean Appearance Package";
+              }
+          }
+          if (rpoCode === 'WFP' && modelUpper.startsWith('HUMMER EV')) {
+              if (Number(modelYear) === 2024) {
+                  descText = "Omega Edition";
+              } else if (Number(modelYear) === 2026) {
+                  descText = "Carbon Fiber Edition Package";
               }
           }
 
@@ -612,6 +612,16 @@
         }
         if (derivedModel === 'CT5' && ct5Rpo[rpoCode]) { element.innerHTML = `<div>${ct5Rpo[rpoCode]}</div>`; return; }
         if (derivedModel === 'CT5' && vehicleTrim.startsWith('V-SERIES') && ct5vRpo[rpoCode]) { element.innerHTML = `<div>${ct5vRpo[rpoCode]}</div>`; return; }
+        if (rpoCode === 'WFP' && modelUpper.startsWith('HUMMER EV')) {
+            if (Number(modelYear) === 2024) {
+                element.innerHTML = `<div>Omega Edition</div>`;
+                return;
+            }
+            if (Number(modelYear) === 2026) {
+                element.innerHTML = `<div>Carbon Fiber Edition Package</div>`;
+                return;
+            }
+        }
         if (derivedModel === 'HUMMER EV PICKUP' && hummerRpo[rpoCode]) { element.innerHTML = `<div>${hummerRpo[rpoCode]}</div>`; return; }
         if (derivedModel === 'HUMMER EV SUV' && hummersuvRpo[rpoCode]) { element.innerHTML = `<div>${hummersuvRpo[rpoCode]}</div>`; return; }
         if (derivedModel === 'CELESTIQ' && celestiqRpo[rpoCode]) { element.innerHTML = `<div>${celestiqRpo[rpoCode]}</div>`; return; }
@@ -702,6 +712,9 @@
           trim = options.find(opt => ["1LS"].includes(opt)) || trim;
         } else if (["TT35743", "TT35526"].includes(mmc_code)) {
           trim = options.find(opt => ["1SE", "1SF", "1SG", "1SB", "1SC", "1SD"].includes(opt)) || trim;
+          if (!trim && options.includes("3VL")) {
+            trim = mmc_code === "TT35526" ? "1SF" : "1SC";
+          }
         } else if (["CT35843"].includes(mmc_code)) {
           trim = options.find(opt => ["2WT", "3WT", "4WT", "5WT", "8WT", "2LT", "3LT", "4LT", "2TR", "3TR", "2SP", "3SP"].includes(opt)) || trim;
         } else if (["TT35843"].includes(mmc_code)) {
@@ -750,9 +763,9 @@
           extMax = 4;
         }
         intMax = 2;
-      } else if (['HUMMER EV PICKUP', 'HUMMER EV SUV'].includes(modelUpper)) {
-        intMax = 2;
-        extMax = modelYear >= 2023 ? 5 : 4;
+      } else if (modelUpper.startsWith('HUMMER EV')) {
+        intMax = (modelYear >= 2026 && (modelUpper === 'HUMMER EV SUV' || mmc_code === 'TT35526')) ? 3 : 2;
+        extMax = modelYear >= 2026 ? 6 : (modelYear >= 2023 ? 5 : 4);
       } else if (modelUpper === 'ESCALADE') {
         intMax = 4;
         extMax = modelYear >= 2026 ? 17 : 7;

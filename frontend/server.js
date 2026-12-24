@@ -1267,6 +1267,8 @@ app.get('/search', searchLimiter, async (req, res) => {
             formattedModel = 'CORVETTE';
         } else if (formattedModel.startsWith('HUMMER EV')) {
             formattedModel = 'HUMMER EV';
+        } else if (formattedModel === 'ESCALADE ESV') {
+            formattedModel = 'ESCALADE';
         }
 
         const stickerFolders = Array.from(new Set([

@@ -61,7 +61,7 @@
                         }) %>
 
                         <button type="submit" class="btn btn-primary mt-3 w-100">Apply Filters</button>
-                        <% if (selectedModels.length > 0 || selectedRPO.length > 0 || selectedTrim || selectedEngine || selectedTrans || selectedDrivetrain || selectedYear || selectedBody || selectedColor || selectedCountry || selectedOrder || (typeof selectedDate !== 'undefined' && selectedDate) || (typeof selectedState !== 'undefined' && selectedState) || (typeof selectedCity !== 'undefined' && selectedCity) || (typeof selectedDealer !== 'undefined' && selectedDealer) || (typeof selectedDealerId !== 'undefined' && selectedDealerId)) { %>
+                        <% if (selectedModels.length > 0 || selectedRPO.length > 0 || selectedTrim || selectedEngine || selectedTrans || selectedDrivetrain || selectedYear || selectedBody || selectedColor || selectedCountry || selectedOrder || (typeof selectedDate !== 'undefined' && selectedDate) || (typeof selectedState !== 'undefined' && selectedState) || (typeof selectedCity !== 'undefined' && selectedCity) || (typeof selectedDealer !== 'undefined' && selectedDealer) || (typeof selectedDealerId !== 'undefined' && selectedDealerId) || (typeof selectedVin !== 'undefined' && selectedVin)) { %>
                             <button type="button" id="clearFilters" class="btn btn-secondary mt-2 w-100">Clear All</button>
                         <% } %>
                     </form>
@@ -109,6 +109,7 @@
             }
 
             const baseQuery = {
+                vin: typeof selectedVin !== 'undefined' && selectedVin ? selectedVin : undefined,
                 model: selectedModels.length ? selectedModels : undefined,
                 rpo: selectedRPO.length ? selectedRPO.join(',') : undefined,
                 trim: selectedTrim,
@@ -128,6 +129,20 @@
                 dealer_name: typeof selectedDealerName !== 'undefined' && selectedDealerName ? selectedDealerName : undefined
             };
             %>
+            <% if (typeof selectedVin !== 'undefined' && selectedVin) { %>
+                <div class="col-12 mb-2 d-flex flex-wrap align-items-center gap-2">
+                    <span class="text-white-50 small fw-bold">VIN Filter:</span>
+                    <%
+                        let qVin = { ...baseQuery };
+                        delete qVin.vin;
+                        delete qVin.page;
+                    %>
+                    <span class="badge bg-secondary text-white d-inline-flex align-items-center gap-1 px-2 py-1" style="font-size: 0.85rem;">
+                        VIN: <%= selectedVin %>
+                        <a href="<%= buildUrl(qVin) %>" class="text-white text-decoration-none ms-1 fw-bold" title="Remove VIN filter">&times;</a>
+                    </span>
+                </div>
+            <% } %>
             <% if ((typeof selectedState !== 'undefined' && selectedState) || (typeof selectedCity !== 'undefined' && selectedCity) || (typeof selectedDealerId !== 'undefined' && selectedDealerId) || (typeof selectedDealer !== 'undefined' && selectedDealer)) { %>
                 <div class="col-12 mb-2 d-flex flex-wrap align-items-center gap-2">
                     <span class="text-white-50 small fw-bold">Location Filters:</span>

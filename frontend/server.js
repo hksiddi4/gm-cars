@@ -855,10 +855,12 @@ app.use((req, res, next) => {
 });
 
 const VEHICLES_SINGLE_PARAMS = [
-    'year', 'body', 'trim', 'engine', 'trans', 'drivetrain',
+    'vin', 'year', 'body', 'trim', 'engine', 'trans', 'drivetrain',
     'color', 'country', 'date', 'order', 'page', 'state',
     'city', 'dealer', 'dealer_id', 'dealer_name'
 ];
+const FULL_VIN_REGEX = /^[A-Z0-9]{17}$/;
+const PARTIAL_VIN_REGEX = /^[A-Z0-9]{3,16}$/;
 const DAILY_STATS_PARAMS = ['category', 'model', 'date', 'modelYear', 'trim', 'orderType'];
 const CALENDAR_ACTIVITY_PARAMS = ['year', 'model', 'category', 'orderType'];
 const STATS_BACKEND_PARAMS = ['category', 'year', 'model', 'body', 'trim', 'engine', 'trans', 'drivetrain'];
@@ -1128,6 +1130,19 @@ app.get('/vehicles', async (req, res) => {
             delete backendParams.rpo;
         }
 
+        if (backendParams.vin) {
+            backendParams.vin = backendParams.vin.toUpperCase();
+            if (!FULL_VIN_REGEX.test(backendParams.vin) && !PARTIAL_VIN_REGEX.test(backendParams.vin)) {
+                return res.status(400).render('pages/errors/400', {
+                    errorTitle: 'Invalid VIN',
+                    errorMessage: 'Please enter a full 17-character VIN or at least 3 characters for a partial VIN search.',
+                    pagePath: '/vehicles',
+                    canonicalPath: '/vehicles',
+                    robotsMeta: 'noindex, nofollow'
+                });
+            }
+        }
+
         if (backendParams.date && !isValidDateParam(backendParams.date)) {
             return res.status(400).render('pages/errors/400', {
                 pagePath: '/vehicles',
@@ -1179,6 +1194,7 @@ app.get('/vehicles', async (req, res) => {
             limit: resolvedLimit,
             elapsedTime: ((performance.now() - startTime) / 1000).toFixed(2),
             elapsedMs: (performance.now() - startTime).toFixed(2),
+            selectedVin: backendParams.vin || '',
             selectedYear: backendParams.year,
             selectedBody: backendParams.body,
             selectedTrim: backendParams.trim,
@@ -1220,9 +1236,16 @@ app.get('/vehicles', async (req, res) => {
 app.get('/search', searchLimiter, async (req, res) => {
     // 1. Unique variable for the incoming query string
     const vinQuery = pickFirstString(req.query.vin).toUpperCase();
-    
-    if (!/^[A-Z0-9]{17}$/.test(vinQuery)) {
+    const isFullVin = FULL_VIN_REGEX.test(vinQuery);
+    const isPartialVin = PARTIAL_VIN_REGEX.test(vinQuery);
+
+    if (!isFullVin && !isPartialVin) {
+        const isTooShort = vinQuery.length > 0 && vinQuery.length < 3 && /^[A-Z0-9]+$/.test(vinQuery);
         return res.status(400).render('pages/errors/400', {
+            errorTitle: 'Invalid VIN',
+            errorMessage: isTooShort
+                ? 'Please enter a full 17-character VIN or at least 3 characters for a partial VIN search.'
+                : 'Please check your VIN for errors. New builds may take some time to appear on the website.',
             pagePath: '/search',
             canonicalPath: '/search',
             robotsMeta: 'noindex, nofollow'
@@ -1232,9 +1255,27 @@ app.get('/search', searchLimiter, async (req, res) => {
     try {
         // Pass vinQuery to the backend
         const response = await axiosInstance.get(`${baseURL}/search`, { params: { vin: vinQuery } });
+
+        if (isPartialVin) {
+            const partialResult = response.data || {};
+            if (partialResult.match === 'single' && typeof partialResult.vin === 'string' && FULL_VIN_REGEX.test(partialResult.vin)) {
+                return res.redirect(`/search?vin=${encodeURIComponent(partialResult.vin)}`);
+            }
+            if (partialResult.match === 'multiple') {
+                return res.redirect(`/vehicles?vin=${encodeURIComponent(vinQuery)}`);
+            }
+            return res.status(400).render('pages/errors/400', {
+                errorTitle: 'No Matching VIN Found',
+                errorMessage: 'Please check your VIN for errors. New builds may take some time to appear on the website.',
+                pagePath: '/search',
+                canonicalPath: '/search',
+                robotsMeta: 'noindex, nofollow'
+            });
+        }
+
         const vin_data = response.data;
 
-        if (!vin_data || vin_data.length === 0) {
+        if (!Array.isArray(vin_data) || vin_data.length === 0) {
             return res.status(400).render('pages/errors/400', {
                 pagePath: '/search',
                 canonicalPath: '/search',
@@ -1311,6 +1352,14 @@ app.get('/search', searchLimiter, async (req, res) => {
         console.error('Search Route Error for VIN [%s]:', vinQuery, error.message);
         if (error.response?.status === 429 || error.status === 429) {
             return renderRateLimitPage(req, res);
+        }
+        if (error.response?.status >= 500 || !error.response) {
+            return res.status(500).render('pages/errors/500', {
+                error: 'Internal Server Error',
+                pagePath: '/search',
+                canonicalPath: '/search',
+                robotsMeta: 'noindex, nofollow'
+            });
         }
         res.status(400).render('pages/errors/400', {
             pagePath: '/search',

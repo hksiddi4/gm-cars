@@ -25,6 +25,8 @@ _VEHICLE_FILTER_CACHE_TTL = 300
 _YEAR_RE = re.compile(r'^\d{4}$')
 _MONTH_RE = re.compile(r'^\d{4}-\d{2}$')
 _DAY_RE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
+_FULL_VIN_RE = re.compile(r'^[A-Z0-9]{17}$')
+_PARTIAL_VIN_RE = re.compile(r'^[A-Z0-9]{3,16}$')
 
 
 def build_creation_date_cond(date_str, mode=None):
@@ -1144,9 +1146,34 @@ def natural_language_query():
 
 @app.route('/search', methods=['GET'])
 def search_inv():
-    vin = request.args.get('vin')
+    vin = (request.args.get('vin') or '').strip().upper()
     if not vin:
         return jsonify([])
+
+    is_full = bool(_FULL_VIN_RE.match(vin))
+    is_partial = bool(_PARTIAL_VIN_RE.match(vin))
+    if not is_full and not is_partial:
+        return jsonify({'error': 'Invalid VIN parameter'}), 400
+
+    conn = create_connection(myCreds.conString, myCreds.userName, myCreds.password, myCreds.dbName)
+    if conn is None:
+        return jsonify({'error': 'Database is temporarily unavailable. Please try again shortly.'}), 503
+
+    if is_partial:
+        matches = execute_read_query(
+            conn,
+            "SELECT v.vin FROM Vehicles v WHERE v.vin LIKE %s LIMIT 2",
+            (f"%{vin}%",),
+        )
+        close_connection(conn)
+        if matches is None:
+            return jsonify({'error': 'Database query failed'}), 503
+        if len(matches) == 0:
+            return jsonify({'match': 'none', 'vin': None})
+        if len(matches) == 1:
+            return jsonify({'match': 'single', 'vin': matches[0]['vin']})
+        return jsonify({'match': 'multiple', 'vin': None})
+
     sqlStatement = """
         SELECT v.vehicle_id, v.vin, v.modelYear, v.model, v.body, v.trim, e.engine_type,
                t.transmission_type, d.drivetrain_type, c.color_name, v.msrp,
@@ -1166,10 +1193,10 @@ def search_inv():
         WHERE v.vin = %s
         LIMIT 1
     """
-    conn = create_connection(myCreds.conString, myCreds.userName, myCreds.password, myCreds.dbName)
-    if conn is None:
-        return jsonify({'error': 'Database is temporarily unavailable. Please try again shortly.'}), 503
     rows = execute_read_query(conn, sqlStatement, (vin,))
+    if rows is None:
+        close_connection(conn)
+        return jsonify({'error': 'Database query failed'}), 503
     if not rows:
         close_connection(conn)
         return jsonify([])
@@ -1206,6 +1233,7 @@ def search_inv():
 
 @app.route('/vehicles', methods=['GET'])
 def sort_price():
+    vin = (request.args.get('vin') or '').strip().upper()
     year = request.args.get('year')
     body = request.args.get('body')
     trim = request.args.get('trim')
@@ -1244,6 +1272,16 @@ def sort_price():
         "CAN": "CANADA",
         "MEX": "MEXICO"
     }
+
+    if vin:
+        if _FULL_VIN_RE.match(vin):
+            conditions.append("v.vin = %s")
+            params.append(vin)
+        elif _PARTIAL_VIN_RE.match(vin):
+            conditions.append("v.vin LIKE %s")
+            params.append(f"%{vin}%")
+        else:
+            return jsonify({'error': 'Invalid vin parameter'}), 400
 
     if year:
         conditions.append("v.modelYear = %s")

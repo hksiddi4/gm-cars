@@ -40,7 +40,7 @@
 
                                 <div class="mb-3">
                                     <label for="name" class="form-label text-white">Name</label>
-                                    <input type="text" class="form-control <%= typeof invalidFields !== 'undefined' && invalidFields.includes('name') ? 'is-invalid' : '' %>" id="name" name="name" required maxlength="80"
+                                    <input type="text" class="form-control <%= typeof invalidFields !== 'undefined' && invalidFields.includes('name') ? 'is-invalid' : '' %>" id="name" name="name" required maxlength="80" autocapitalize="words" autocomplete="name"
                                            value="<%= typeof formData !== 'undefined' && formData && formData.name ? formData.name : '' %>"
                                            style="background-color: #1e1e1e; color: #d4d4d4; <%= typeof invalidFields !== 'undefined' && invalidFields.includes('name') ? 'border-color: #dc3545 !important; box-shadow: 0 0 0 0.2rem rgba(220, 53, 69, 0.25);' : 'border-color: #444;' %>">
                                 </div>
@@ -97,6 +97,24 @@
                 };
                 messageInput.addEventListener('input', updateCounter);
                 updateCounter();
+            }
+
+            // Auto-capitalize first letter of each word in Name field (desktop & mobile)
+            const nameInput = document.getElementById('name');
+            if (nameInput) {
+                nameInput.addEventListener('input', function() {
+                    const start = nameInput.selectionStart;
+                    const end = nameInput.selectionEnd;
+                    const formatted = nameInput.value.replace(/(^|[\s-])([a-z])/g, function(match, sep, char) {
+                        return sep + char.toUpperCase();
+                    });
+                    if (formatted !== nameInput.value) {
+                        nameInput.value = formatted;
+                        if (start !== null && end !== null) {
+                            nameInput.setSelectionRange(start, end);
+                        }
+                    }
+                });
             }
 
             // Remove invalid highlight when user starts typing

@@ -26,6 +26,7 @@
       padding: 8px 2px;
       scrollbar-width: none;
       -ms-overflow-style: none;
+      overscroll-behavior-x: contain;
     }
     #image-gallery::-webkit-scrollbar {
       display: none;
@@ -920,14 +921,14 @@
       }
 
       if (galleryPrev && galleryNext && gallery) {
-        galleryPrev.addEventListener('click', () => {
+        const scrollGalleryBy = (direction) => {
+          const maxScroll = Math.max(0, gallery.scrollWidth - gallery.clientWidth);
           const step = Math.max(210, Math.round(gallery.clientWidth * 0.75));
-          gallery.scrollBy({ left: -step, behavior: 'smooth' });
-        });
-        galleryNext.addEventListener('click', () => {
-          const step = Math.max(210, Math.round(gallery.clientWidth * 0.75));
-          gallery.scrollBy({ left: step, behavior: 'smooth' });
-        });
+          const target = Math.max(0, Math.min(maxScroll, gallery.scrollLeft + direction * step));
+          gallery.scrollTo({ left: target, behavior: 'smooth' });
+        };
+        galleryPrev.addEventListener('click', () => scrollGalleryBy(-1));
+        galleryNext.addEventListener('click', () => scrollGalleryBy(1));
         gallery.addEventListener('scroll', updateGalleryNav, { passive: true });
         if (typeof ResizeObserver === 'function' && galleryWrapper) {
           new ResizeObserver(updateGalleryNav).observe(galleryWrapper);

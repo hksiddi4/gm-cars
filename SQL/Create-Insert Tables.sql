@@ -590,6 +590,11 @@ UPDATE Colors SET rpo_code = 'GEC' WHERE color_name = 'PITCH GRAY METALLIC';
 UPDATE Colors SET rpo_code = 'GBL' WHERE color_name = 'MAGNUS GRAY MATTE METALLIC';
 UPDATE Colors SET rpo_code = 'G4J' WHERE color_name = 'POLAR WHITE TRICOAT';
 UPDATE Colors SET rpo_code = 'G42' WHERE color_name = 'WHITE SANDS';
+UPDATE Colors SET rpo_code = 'G42' WHERE color_name = 'COASTAL DUNE';
+UPDATE Colors SET rpo_code = 'GBL' WHERE color_name = 'MAGNUS GRAY MATTE';
+UPDATE Colors SET rpo_code = 'GXT' WHERE color_name = 'ELECTRIC GREEN METALLIC';
+UPDATE Colors SET color_name = 'OAKMOTH', rpo_code = 'G9S' WHERE color_name = '0AKMOTH';
+UPDATE Colors SET rpo_code = 'G9S' WHERE color_name = 'OAKMOTH';
 
 UPDATE Colors SET rpo_code = 'G' WHERE color_name = '';
 SELECT * FROM Colors;
@@ -630,6 +635,8 @@ INSERT INTO Colors (color_name, rpo_code) VALUES ('LIQUID STEEL TRICOAT', 'G8T')
 INSERT INTO Colors (color_name, rpo_code) VALUES ('MAHOGANY METALLIC', 'G48') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(NULLIF(rpo_code, ''), 'N/A'), 'G48');
 INSERT INTO Colors (color_name, rpo_code) VALUES ('DARK MOCHA METALLIC', 'GS6') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(NULLIF(rpo_code, ''), 'N/A'), 'GS6');
 INSERT INTO Colors (color_name, rpo_code) VALUES ('EMERALD LAKE METALLIC', 'G6I') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(NULLIF(rpo_code, ''), 'N/A'), 'G6I');
+INSERT INTO Colors (color_name, rpo_code) VALUES ('ELECTRIC GREEN METALLIC', 'GXT') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(NULLIF(rpo_code, ''), 'N/A'), 'GXT');
+INSERT INTO Colors (color_name, rpo_code) VALUES ('OAKMOTH', 'G9S') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(NULLIF(rpo_code, ''), 'N/A'), 'G9S');
 
 INSERT INTO Colors (color_name, rpo_code) VALUES ('STARGAZING METALLIC', 'N/A') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(rpo_code, ''), 'N/A');
 INSERT INTO Colors (color_name, rpo_code) VALUES ('AUTUMN METALLIC', 'N/A') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(rpo_code, ''), 'N/A');

@@ -45,6 +45,7 @@ app.use(helmet({
                 "https://challenges.cloudflare.com"
             ],
             fontSrc: ["'self'", "https://cdn.jsdelivr.net"],
+            workerSrc: ["'self'", "blob:", "https://cdn.jsdelivr.net"],
             objectSrc: ["'none'"],
             formAction: ["'self'"],
             frameAncestors: ["'self'"], 

@@ -56,6 +56,96 @@
       opacity: 0.25;
       cursor: default;
     }
+
+    /* Window Sticker Viewer */
+    .sticker-card {
+      width: 100%;
+      margin: 12px 0 8px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 6px;
+      background-color: rgba(255, 255, 255, 0.03);
+      overflow: hidden;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+    }
+    .sticker-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background-color: rgba(255, 255, 255, 0.05);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .sticker-toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .sticker-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #e0e0e0;
+      margin-right: 4px;
+    }
+    .sticker-zoom-label {
+      min-width: 48px;
+      text-align: center;
+      font-size: 0.8rem;
+      color: #d1d1d1;
+      user-select: none;
+    }
+    .sticker-viewport {
+      position: relative;
+      width: 100%;
+      overflow: auto;
+      background-color: #1a1a1a;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      touch-action: pan-x pan-y;
+    }
+    .sticker-viewport.is-zoomed {
+      cursor: grab;
+      max-height: 82vh;
+    }
+    .sticker-viewport.is-dragging {
+      cursor: grabbing;
+      user-select: none;
+    }
+    #sticker-canvas {
+      display: block;
+      max-width: none;
+      background-color: #ffffff;
+    }
+    .sticker-loading {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 220px;
+      color: #b0b0b0;
+      font-size: 0.9rem;
+      background-color: rgba(26, 26, 26, 0.85);
+      z-index: 2;
+    }
+    .sticker-empty {
+      width: 100%;
+      margin: 12px 0 8px;
+      padding: 28px 16px;
+      text-align: center;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 6px;
+      background-color: rgba(255, 255, 255, 0.02);
+      color: #b0b0b0;
+    }
+    .sticker-empty h2 {
+      font-size: 1.15rem;
+      margin: 0;
+      font-weight: 500;
+    }
   </style>
 </head>
 <body>
@@ -236,20 +326,43 @@
       <div style="display: flex;">
         <div id="sticker-container" style="display: flex; justify-content: center; width: 100%;">
           <% if (hasSticker) { %>
-            <div id="sticker-wrapper" style="width: 100%; display: flex; flex-direction: column; align-items: center;">
-              <div style="margin-bottom: 10px;">
-                <a href="<%= stickerPath %>" target="_blank" class="btn btn-sm btn-outline-secondary">
-                  Open Window Sticker in New Tab
-                </a>
+            <div id="sticker-wrapper" class="sticker-card">
+              <div class="sticker-toolbar">
+                <div class="sticker-toolbar-group">
+                  <span class="sticker-title">Window Sticker</span>
+                  <div id="sticker-page-controls" class="btn-group btn-group-sm" role="group" aria-label="Sticker pages" style="display: none;">
+                    <button type="button" id="sticker-prev-page" class="btn btn-outline-secondary" aria-label="Previous page">&#10094;</button>
+                    <span id="sticker-page-indicator" class="btn btn-outline-secondary disabled" style="opacity: 0.9;">1 / 1</span>
+                    <button type="button" id="sticker-next-page" class="btn btn-outline-secondary" aria-label="Next page">&#10095;</button>
+                  </div>
+                </div>
+                <div class="sticker-toolbar-group">
+                  <div class="btn-group btn-group-sm" role="group" aria-label="Zoom controls">
+                    <button type="button" id="sticker-zoom-out" class="btn btn-outline-secondary" title="Zoom out" aria-label="Zoom out">
+                      <i class="bi bi-zoom-out"></i>
+                    </button>
+                    <button type="button" id="sticker-zoom-reset" class="btn btn-outline-secondary" title="Fit to width" aria-label="Reset zoom to fit">
+                      <span id="sticker-zoom-label" class="sticker-zoom-label">Fit</span>
+                    </button>
+                    <button type="button" id="sticker-zoom-in" class="btn btn-outline-secondary" title="Zoom in" aria-label="Zoom in">
+                      <i class="bi bi-zoom-in"></i>
+                    </button>
+                  </div>
+                  <a href="<%= stickerPath %>" download class="btn btn-sm btn-outline-secondary" title="Download PDF">
+                    <i class="bi bi-download"></i> Download
+                  </a>
+                  <a href="<%= stickerPath %>" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary" title="Open in new tab">
+                    <i class="bi bi-box-arrow-up-right"></i> New Tab
+                  </a>
+                </div>
               </div>
-              <div style="width: 100%; overflow: hidden; aspect-ratio: 11 / 8.5;">
-                <object data="<%= stickerPath %>#view=Fit" type="application/pdf" width="100%" height="100%" style="border: none;" aria-label="Vehicle Window Sticker PDF">
-                  <iframe src="<%= stickerPath %>#view=Fit" width="100%" height="100%" style="border: none;" title="Vehicle Window Sticker PDF"></iframe>
-                </object>
+              <div id="sticker-viewport" class="sticker-viewport">
+                <div id="sticker-loading" class="sticker-loading">Loading window sticker...</div>
+                <canvas id="sticker-canvas" aria-label="Vehicle Window Sticker PDF"></canvas>
               </div>
             </div>
           <% } else { %>
-            <div style="display: flex; justify-content: center; align-items: center; height: 400px;">
+            <div class="sticker-empty">
               <h2>No window sticker available</h2>
             </div>
           <% } %>
@@ -1292,6 +1405,210 @@
       }, { passive: true });
     });
   </script>
+  <% if (hasSticker) { %>
+  <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js" defer></script>
+  <script nonce="<%= nonce %>">
+    document.addEventListener('DOMContentLoaded', () => {
+      const stickerUrl = <%- JSON.stringify(stickerPath) %>;
+      const viewportEl = document.getElementById('sticker-viewport');
+      const canvas = document.getElementById('sticker-canvas');
+      const loadingEl = document.getElementById('sticker-loading');
+      const zoomOutBtn = document.getElementById('sticker-zoom-out');
+      const zoomInBtn = document.getElementById('sticker-zoom-in');
+      const zoomResetBtn = document.getElementById('sticker-zoom-reset');
+      const zoomLabel = document.getElementById('sticker-zoom-label');
+      const pageControls = document.getElementById('sticker-page-controls');
+      const prevPageBtn = document.getElementById('sticker-prev-page');
+      const nextPageBtn = document.getElementById('sticker-next-page');
+      const pageIndicator = document.getElementById('sticker-page-indicator');
+
+      if (!viewportEl || !canvas) return;
+
+      const fallbackToIframe = () => {
+        if (loadingEl) loadingEl.style.display = 'none';
+        viewportEl.innerHTML = `<iframe src="${stickerUrl}#view=Fit" style="width: 100%; aspect-ratio: 11 / 8.5; border: none; display: block;" title="Vehicle Window Sticker PDF"></iframe>`;
+      };
+
+      const initPdfViewer = () => {
+        if (!window.pdfjsLib) {
+          fallbackToIframe();
+          return;
+        }
+
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+          'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+
+        let pdfDoc = null;
+        let currentPage = 1;
+        let zoomFactor = 1;
+        const MIN_ZOOM = 1;
+        const MAX_ZOOM = 3;
+        const ZOOM_STEP = 0.25;
+        let renderTask = null;
+        let renderPending = false;
+
+        const updateToolbar = () => {
+          zoomOutBtn.disabled = zoomFactor <= MIN_ZOOM;
+          zoomInBtn.disabled = zoomFactor >= MAX_ZOOM;
+          zoomLabel.textContent = zoomFactor === 1 ? 'Fit' : `${Math.round(zoomFactor * 100)}%`;
+          viewportEl.classList.toggle('is-zoomed', zoomFactor > 1);
+          if (pdfDoc && pdfDoc.numPages > 1) {
+            pageControls.style.display = 'inline-flex';
+            pageIndicator.textContent = `${currentPage} / ${pdfDoc.numPages}`;
+            prevPageBtn.disabled = currentPage <= 1;
+            nextPageBtn.disabled = currentPage >= pdfDoc.numPages;
+          }
+        };
+
+        const renderPage = async (preserveCenter = false) => {
+          if (!pdfDoc) return;
+          if (renderTask) {
+            renderPending = true;
+            renderTask.cancel();
+            return;
+          }
+
+          const prevScrollRatioX = preserveCenter && viewportEl.scrollWidth > viewportEl.clientWidth
+            ? (viewportEl.scrollLeft + viewportEl.clientWidth / 2) / viewportEl.scrollWidth
+            : 0.5;
+          const prevScrollRatioY = preserveCenter && viewportEl.scrollHeight > viewportEl.clientHeight
+            ? (viewportEl.scrollTop + viewportEl.clientHeight / 2) / viewportEl.scrollHeight
+            : 0;
+
+          try {
+            const page = await pdfDoc.getPage(currentPage);
+            const unscaled = page.getViewport({ scale: 1 });
+            const containerWidth = Math.max(viewportEl.clientWidth, 280);
+            const fitScale = containerWidth / unscaled.width;
+            const cssScale = fitScale * zoomFactor;
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const renderViewport = page.getViewport({ scale: cssScale * dpr });
+            const cssWidth = Math.floor(unscaled.width * cssScale);
+            const cssHeight = Math.floor(unscaled.height * cssScale);
+
+            canvas.width = Math.floor(renderViewport.width);
+            canvas.height = Math.floor(renderViewport.height);
+            canvas.style.width = `${cssWidth}px`;
+            canvas.style.height = `${cssHeight}px`;
+
+            const ctx = canvas.getContext('2d', { alpha: false });
+            renderTask = page.render({ canvasContext: ctx, viewport: renderViewport });
+            await renderTask.promise;
+            renderTask = null;
+
+            if (loadingEl) loadingEl.style.display = 'none';
+            updateToolbar();
+
+            if (preserveCenter && zoomFactor > 1) {
+              viewportEl.scrollLeft = Math.max(0, prevScrollRatioX * viewportEl.scrollWidth - viewportEl.clientWidth / 2);
+              viewportEl.scrollTop = Math.max(0, prevScrollRatioY * viewportEl.scrollHeight - viewportEl.clientHeight / 2);
+            } else if (zoomFactor === 1) {
+              viewportEl.scrollLeft = 0;
+              viewportEl.scrollTop = 0;
+            }
+          } catch (err) {
+            renderTask = null;
+            if (err && err.name === 'RenderingCancelledException') {
+              // Expected when re-rendering rapidly on zoom/resize
+            } else {
+              console.error('Failed to render window sticker PDF:', err);
+              fallbackToIframe();
+              return;
+            }
+          }
+
+          if (renderPending) {
+            renderPending = false;
+            renderPage(preserveCenter);
+          }
+        };
+
+        const setZoom = (nextZoom) => {
+          const clamped = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round(nextZoom * 100) / 100));
+          if (clamped === zoomFactor) return;
+          zoomFactor = clamped;
+          renderPage(true);
+        };
+
+        zoomInBtn.addEventListener('click', () => setZoom(zoomFactor + ZOOM_STEP));
+        zoomOutBtn.addEventListener('click', () => setZoom(zoomFactor - ZOOM_STEP));
+        zoomResetBtn.addEventListener('click', () => setZoom(1));
+
+        canvas.addEventListener('dblclick', () => {
+          setZoom(zoomFactor === 1 ? 2 : 1);
+        });
+
+        prevPageBtn.addEventListener('click', () => {
+          if (currentPage > 1) {
+            currentPage -= 1;
+            renderPage(false);
+          }
+        });
+        nextPageBtn.addEventListener('click', () => {
+          if (pdfDoc && currentPage < pdfDoc.numPages) {
+            currentPage += 1;
+            renderPage(false);
+          }
+        });
+
+        // Click-and-drag panning when zoomed in
+        let isDragging = false;
+        let dragStartX = 0;
+        let dragStartY = 0;
+        let startScrollLeft = 0;
+        let startScrollTop = 0;
+
+        viewportEl.addEventListener('mousedown', (e) => {
+          if (zoomFactor <= 1 || e.button !== 0) return;
+          isDragging = true;
+          dragStartX = e.clientX;
+          dragStartY = e.clientY;
+          startScrollLeft = viewportEl.scrollLeft;
+          startScrollTop = viewportEl.scrollTop;
+          viewportEl.classList.add('is-dragging');
+          e.preventDefault();
+        });
+
+        window.addEventListener('mousemove', (e) => {
+          if (!isDragging) return;
+          viewportEl.scrollLeft = startScrollLeft - (e.clientX - dragStartX);
+          viewportEl.scrollTop = startScrollTop - (e.clientY - dragStartY);
+        });
+
+        window.addEventListener('mouseup', () => {
+          if (!isDragging) return;
+          isDragging = false;
+          viewportEl.classList.remove('is-dragging');
+        });
+
+        // Re-fit smoothly on container resize
+        let resizeTimer;
+        const onResize = () => {
+          clearTimeout(resizeTimer);
+          resizeTimer = setTimeout(() => renderPage(zoomFactor > 1), 150);
+        };
+        if (typeof ResizeObserver === 'function') {
+          new ResizeObserver(onResize).observe(viewportEl);
+        } else {
+          window.addEventListener('resize', onResize);
+        }
+
+        window.pdfjsLib.getDocument(stickerUrl).promise
+          .then((doc) => {
+            pdfDoc = doc;
+            renderPage(false);
+          })
+          .catch((err) => {
+            console.error('Failed to load window sticker PDF:', err);
+            fallbackToIframe();
+          });
+      };
+
+      // pdf.min.js is deferred, so it is ready by DOMContentLoaded
+      initPdfViewer();
+    });
+  </script>
+  <% } %>
 </body>
 </html>
 

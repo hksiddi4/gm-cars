@@ -595,6 +595,8 @@ UPDATE Colors SET rpo_code = 'GBL' WHERE color_name = 'MAGNUS GRAY MATTE';
 UPDATE Colors SET rpo_code = 'GXT' WHERE color_name = 'ELECTRIC GREEN METALLIC';
 UPDATE Colors SET color_name = 'OAKMOTH', rpo_code = 'G9S' WHERE color_name = '0AKMOTH';
 UPDATE Colors SET rpo_code = 'G9S' WHERE color_name = 'OAKMOTH';
+UPDATE Colors SET rpo_code = 'GVR' WHERE color_name = 'CACTI';
+UPDATE Colors SET rpo_code = 'G8V' WHERE color_name = 'KOMODO METALLIC';
 
 UPDATE Colors SET rpo_code = 'G' WHERE color_name = '';
 SELECT * FROM Colors;
@@ -605,8 +607,8 @@ SELECT * FROM Vehicles where vin = '1G6D35R69TA710030';
 UPDATE Vehicles SET color_id = 186 where vin = '1G6D35R69TA710030';
 
 -- Curated by Cadillac vehicle color updates
-INSERT INTO Colors (color_name, rpo_code) VALUES ('KOMODO METALLIC', 'N/A')
-ON DUPLICATE KEY UPDATE color_name = color_name;
+INSERT INTO Colors (color_name, rpo_code) VALUES ('KOMODO METALLIC', 'G8V')
+ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(NULLIF(rpo_code, ''), 'N/A'), 'G8V');
 
 UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'KOMODO METALLIC' LIMIT 1) WHERE vin = '1G6D25R66TA760032';
 UPDATE Vehicles SET color_id = (SELECT color_id FROM Colors WHERE color_name = 'CARNELIAN METALLIC' LIMIT 1) WHERE vin = '1G6D25R68TA760050';
@@ -637,6 +639,8 @@ INSERT INTO Colors (color_name, rpo_code) VALUES ('DARK MOCHA METALLIC', 'GS6') 
 INSERT INTO Colors (color_name, rpo_code) VALUES ('EMERALD LAKE METALLIC', 'G6I') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(NULLIF(rpo_code, ''), 'N/A'), 'G6I');
 INSERT INTO Colors (color_name, rpo_code) VALUES ('ELECTRIC GREEN METALLIC', 'GXT') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(NULLIF(rpo_code, ''), 'N/A'), 'GXT');
 INSERT INTO Colors (color_name, rpo_code) VALUES ('OAKMOTH', 'G9S') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(NULLIF(rpo_code, ''), 'N/A'), 'G9S');
+INSERT INTO Colors (color_name, rpo_code) VALUES ('CACTI', 'GVR') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(NULLIF(rpo_code, ''), 'N/A'), 'GVR');
+INSERT INTO Colors (color_name, rpo_code) VALUES ('KOMODO METALLIC', 'G8V') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(NULLIF(rpo_code, ''), 'N/A'), 'G8V');
 
 INSERT INTO Colors (color_name, rpo_code) VALUES ('STARGAZING METALLIC', 'N/A') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(rpo_code, ''), 'N/A');
 INSERT INTO Colors (color_name, rpo_code) VALUES ('AUTUMN METALLIC', 'N/A') ON DUPLICATE KEY UPDATE rpo_code = COALESCE(NULLIF(rpo_code, ''), 'N/A');
